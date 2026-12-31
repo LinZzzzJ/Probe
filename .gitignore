@@ -1,0 +1,14 @@
+.tools/
+dist/
+node_modules/
+__pycache__/
+*.pyc
+*.log
+.env*
+.venv/
+.local/
+*.tsbuildinfo
+.openexp.local.json
+releases/
+*.local.*
+*.pem

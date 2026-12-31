@@ -1,0 +1,59 @@
+"""Run with an extracted Windows package's runtime/python.exe -I -B."""
+
+import base64
+from http.client import HTTPConnection
+from http.server import ThreadingHTTPServer
+import json
+from pathlib import Path
+import sys
+from threading import Thread
+
+import olefile
+import run
+from server import ai, instruments  # noqa: F401 — ensure imports work offline
+
+
+def smoke():
+    root = Path(sys.executable).resolve().parents[1]
+    assert Path(run.__file__).resolve() == root / "run.py"
+    assert olefile.__version__ == "0.47" and Path(olefile.__file__).resolve().is_relative_to(root)
+    assert sys.flags.isolated and sys.maxsize > 2**32
+    assert not (root / ".openexp.local.json").exists(), "Use a fresh extract, without local configuration."
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), run.Handler) as server:
+        server.dev = False
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+
+        def request(url, payload=None):
+            conn = HTTPConnection("127.0.0.1", server.server_port, timeout=10)
+            try:
+                if payload is None:
+                    conn.request("GET", url)
+                else:
+                    conn.request("POST", url, json.dumps(payload), {"Content-Type": "application/json"})
+                response = conn.getresponse()
+                data = response.read()
+                assert response.status == 200, (url, response.status, data[:200])
+                return data
+            finally:
+                conn.close()
+
+        try:
+            assert b"<html" in request("/").lower()
+            assert json.loads(request("/api/health"))["product"] == "Probe"
+            assert request("/api/example") == (root / "examples/Pulse.zip").read_bytes()
+            for names in (("Pulse.zip",), ("AltiumPulse.PcbDoc", "AltiumPulse.SchDoc"), ("AltiumPulse.xml",)):
+                files = [{"name": name, "content": base64.b64encode(
+                    (root / "examples" / name).read_bytes()).decode("ascii")} for name in names]
+                board = json.loads(request("/api/import", {"files": files}))
+                assert board["components"] and board["nets"]
+                print(names[0], len(board["components"]), "components", len(board["nets"]), "nets")
+        finally:
+            server.shutdown()
+            thread.join(timeout=3)
+    print("Portable smoke test passed", sys.version.split()[0], "olefile", olefile.__version__)
+
+
+if __name__ == "__main__":
+    smoke()

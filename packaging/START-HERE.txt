@@ -1,0 +1,16 @@
+Probe · Windows x64
+
+1. 完整解压 ZIP 到本地文件夹。双击 Probe.cmd，保留命令行窗口。
+2. 工作台优先使用 Edge 或 Chrome 独立窗口。页面没打开时，请在浏览器访问 http://127.0.0.1:8739/ 。
+3. 体验示例时无需额外安装 Python、Node.js、openEXP 或配置 AI。演示值不代表实际测量结果。
+4. 退出时，在命令行窗口按 Ctrl+C。仅关闭界面会保留本地服务。
+
+若默认端口被其他程序占用，请在此文件夹打开 PowerShell，运行
+.\runtime\python.exe -I -B .\run.py --desktop --port 8740
+
+examples 文件夹包含 Pulse.zip 工程、AltiumPulse 示例和 Lid.stl 结构件。
+请阅读 docs 文件夹内的导入、结构、AI 和 openEXP 说明。
+硬件采集需要另行配置可信的 openEXP 环境、仪器驱动和设备，当前包不含这些组件。
+使用自己的模型前，请核对服务地址及发送给该服务的测量信息。
+
+启动或构建帮助见 docs/portable.md。

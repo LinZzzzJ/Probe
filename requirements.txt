@@ -1,0 +1,2 @@
+# Optional for OLE compound documents (.PcbDoc / .SchDoc)
+olefile==0.47

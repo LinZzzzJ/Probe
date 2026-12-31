@@ -1,0 +1,13 @@
+|HEADER=Protel for Windows - Schematic Capture Ascii File Version 5.0
+|RECORD=31
+|RECORD=1|LibReference=Header2
+|RECORD=34|OwnerIndex=1|Text=J1
+|RECORD=41|OwnerIndex=1|Name=Comment|Text=Power
+|RECORD=1|LibReference=AMS1117-3.3
+|RECORD=34|OwnerIndex=4|Text=U1
+|RECORD=1|LibReference=3V3
+|RECORD=34|OwnerIndex=6|Text=TP1
+|RECORD=1|LibReference=GND
+|RECORD=34|OwnerIndex=8|Text=TP2
+|RECORD=1|LibReference=10uF
+|RECORD=34|OwnerIndex=10|Text=C1

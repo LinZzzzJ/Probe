@@ -1,0 +1,6 @@
+* text=auto
+*.cmd text eol=crlf
+*.zip binary
+*.stl binary
+*.PcbDoc -text
+*.SchDoc -text

@@ -1,0 +1,157 @@
+"""Build the Windows x64 ZIP from approved files and digest-pinned upstream archives."""
+
+import argparse
+import hashlib
+import io
+import json
+from pathlib import Path
+import re
+import urllib.request
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[1]
+CACHE = ROOT / ".tools/pack"
+PYTHON = (
+    "https://www.python.org/ftp/python/3.14.11/python-3.14.11-embed-amd64.zip",
+    "52b9775fe08eb7344068fb2ea161482cd78fdccbbe921603271cd60aaaec5964",
+)
+OLEFILE = (
+    "https://files.pythonhosted.org/packages/17/d3/b64c356a907242d719fc668b71befd73324e47ab46c8ebbbede252c154b2/olefile-0.47-py2.py3-none-any.whl",
+    "543c7da2a7adadf21214938bb79c83ea12b473a4b6ee4ad4bf854e7715e13d1f",
+)
+
+# No directory copy, tracked-tree export or recursive glob. New files need review.
+APP = (
+    "run.py",
+    "server/__init__.py", "server/ai.py", "server/instruments.py", "server/eda.py",
+    "server/altium.py", "server/eda_kicad.py", "server/eda_easyeda.py", "server/eda_model.py",
+    "examples/AltiumPulse.PcbDoc", "examples/AltiumPulse.SchDoc", "examples/AltiumPulse.xml",
+    "examples/Lid.stl", "examples/Pulse.kicad_pcb", "examples/Pulse.kicad_sch",
+    "docs/portable.md", "docs/altium.md", "docs/ai.md", "docs/import.md", "docs/mechanical.md", "docs/openexp.md",
+    "plugins/kicad/probe_export.py", "plugins/kicad/README.md",
+    "dist/index.html", "dist/probe.svg",
+)
+LICENSES = {
+    "react": "react/LICENSE",
+    "react-dom": "react-dom/LICENSE",
+    "scheduler": "scheduler/LICENSE",
+    "lucide-react": "lucide-react/LICENSE",
+    "three": "three/LICENSE",
+    "occt-import-js": "occt-import-js/dist/license.occt-import-js.txt",
+    "occt": "occt-import-js/dist/license.occt.txt",
+}
+SENSITIVE = re.compile(
+    rb"(?i)(?:[a-z]:[\\/]+users[\\/]|/home/[a-z0-9_.-]+/|/mnt/[a-z]/|\\\\wsl\.localhost"
+    rb"|-----BEGIN [A-Z ]*PRIVATE KEY|(?:sk-|ghp_|github_pat_)[a-z0-9_-]{24,})"
+)
+ASSET = re.compile(r"(?:index|occt\.worker|occt-import-js|mechanical|three|artwork|vendor|Board)"
+                   r"-[a-zA-Z0-9_-]{8,}\.(?:js|css|wasm)")
+
+
+def dependency(url, expected, offline):
+    target = CACHE / url.rsplit("/", 1)[1]
+    if target.is_file():
+        data = target.read_bytes()
+    elif offline:
+        raise SystemExit(f"Missing cached dependency: {target.name}")
+    else:
+        print(f"Downloading {target.name}")
+        with urllib.request.urlopen(url, timeout=90) as response:
+            data = response.read(32 * 1024 * 1024)
+    if hashlib.sha256(data).hexdigest() != expected:
+        raise SystemExit(f"SHA-256 mismatch: {target.name}")
+    if not target.exists():
+        target.write_bytes(data)
+    return zipfile.ZipFile(io.BytesIO(data))
+
+
+def runtime(offline):
+    with dependency(*PYTHON, offline) as python, dependency(*OLEFILE, offline) as ole:
+        files = {"runtime/" + name: python.read(name) for name in python.namelist()}
+        # Keep the embedded interpreter isolated, with just the Probe root added.
+        files["runtime/python314._pth"] = b"python314.zip\r\n.\r\n..\r\n"
+        for name in ("__init__.py", "olefile.py", "olefile2.py", "LICENSE.txt", "CONTRIBUTORS.txt"):
+            files["runtime/olefile/" + name] = ole.read("olefile/" + name)
+    return files
+
+
+def archive(files):
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as target:
+        for name, data in sorted(files.items()):
+            entry = zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0))
+            entry.create_system = 3
+            entry.external_attr = 0o100644 << 16
+            target.writestr(entry, data, zipfile.ZIP_DEFLATED, compresslevel=9)
+    return buffer.getvalue()
+
+
+def read(name):
+    path = ROOT / name
+    if not path.is_file() or path.resolve() != path:
+        raise SystemExit(f"Expected ordinary file: {name}")
+    data = path.read_bytes()
+    text = data
+    if name == "docs/openexp.md":
+        # These are the documented fictitious paths in the configuration example.
+        text = text.replace(b"/home/me/.venvs/openexp", b"").replace(b"/mnt/d/work/openEXP", b"")
+    if path.suffix not in (".wasm", ".stl") and SENSITIVE.search(text):
+        raise SystemExit(f"Check for personal paths or credentials in {name}")
+    return data
+
+
+def application():
+    files = {name: read(name) for name in APP}
+    for name in ("LICENSE", "THIRD_PARTY_NOTICES.md"):
+        if (ROOT / name).exists():
+            files[name] = read(name)
+    for path in (ROOT / "dist/assets").iterdir():
+        if not ASSET.fullmatch(path.name):
+            raise SystemExit(f"Unexpected dist asset: {path.name}. Review the release allowlist.")
+        name = "dist/assets/" + path.name
+        files[name] = read(name)
+    for path in re.findall(rb'["\']/assets/([^"\']+)["\']', files["dist/index.html"]):
+        if "dist/assets/" + path.decode() not in files:
+            raise SystemExit("Missing referenced Vite asset; rebuild dist.")
+    if not any(name.endswith(".wasm") for name in files):
+        raise SystemExit("Missing local STEP decoder; rebuild dist.")
+    files["examples/Pulse.zip"] = archive({
+        key.rsplit("/", 1)[1]: files[key] for key in ("examples/Pulse.kicad_pcb", "examples/Pulse.kicad_sch")
+    })
+    for name, source in LICENSES.items():
+        files[f"licenses/{name}.txt"] = read("node_modules/" + source)
+    for name in ("Probe.cmd", "START-HERE.txt"):
+        data = read("packaging/" + name).replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+        files[name] = data if name.endswith(".cmd") else data.decode("utf-8-sig").encode("utf-8-sig")
+    return files
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--offline", action="store_true", help="Use cached archives only.")
+    parser.add_argument("--runtime-only", action="store_true", help="Prepare a local smoke-test runtime.")
+    args = parser.parse_args()
+    CACHE.mkdir(parents=True, exist_ok=True)
+    files = runtime(args.offline)
+    if args.runtime_only:
+        for name, data in files.items():
+            target = CACHE / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+        print(CACHE / "runtime/python.exe")
+        return
+    version = json.loads(read("package.json"))["version"]
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?", version):
+        raise SystemExit("Invalid package version.")
+    files.update(application())
+    output = CACHE / f"Probe-{version}-windows-x64.zip"
+    data = archive({"Probe/" + name: content for name, content in files.items()})
+    digest = hashlib.sha256(data).hexdigest()
+    output.write_bytes(data)
+    checksum = f"{digest}  {output.name}\n"
+    output.with_suffix(".zip.sha256").write_bytes(checksum.encode("ascii"))
+    print(checksum.strip(), f"\n{output} ({len(files)} files, {len(data):,} bytes)")
+
+
+if __name__ == "__main__":
+    main()

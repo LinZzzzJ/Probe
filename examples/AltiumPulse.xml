@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<IPC-2581 xmlns="http://webstds.ipc.org/2581" revision="C">
+  <Content>
+    <DictionaryStandard units="MILLIMETER">
+      <EntryStandard id="TP"><Circle diameter="2"/></EntryStandard>
+      <EntryStandard id="SM"><RectCenter width="1.2" height="0.8"/></EntryStandard>
+    </DictionaryStandard>
+  </Content>
+  <Ecad name="AltiumPulse">
+    <CadHeader units="MILLIMETER"/>
+    <CadData>
+      <Layer name="F.Cu" side="TOP" layerFunction="CONDUCTOR"/>
+      <Layer name="B.Cu" side="BOTTOM" layerFunction="CONDUCTOR"/>
+      <Step name="Pulse">
+        <Profile><Polygon>
+          <PolyBegin x="5" y="5"/><PolyStepSegment x="55" y="5"/>
+          <PolyStepSegment x="55" y="35"/><PolyStepSegment x="5" y="35"/>
+          <PolyStepSegment x="5" y="5"/>
+        </Polygon></Profile>
+        <Package name="0805">
+          <Pin number="1"><Location x="-1" y="0"/><StandardPrimitiveRef id="SM"/></Pin>
+          <Pin number="2"><Location x="1" y="0"/><StandardPrimitiveRef id="SM"/></Pin>
+        </Package>
+        <Component refDes="C1" packageRef="0805" layerRef="F.Cu" part="10uF">
+          <Xform rotation="90"/><Location x="30" y="20"/>
+        </Component>
+        <Component refDes="TP1" packageRef="TEST" layerRef="F.Cu" part="3V3"><Location x="12" y="26"/></Component>
+        <Component refDes="TP2" packageRef="TEST" layerRef="B.Cu" part="GND"><Location x="48" y="14"/></Component>
+        <LogicalNet name="3V3"><PinRef componentRef="C1" pin="2"/><PinRef componentRef="TP1" pin="1"/></LogicalNet>
+        <LogicalNet name="GND"><PinRef componentRef="C1" pin="1"/><PinRef componentRef="TP2" pin="1"/></LogicalNet>
+        <LayerFeature layerRef="F.Cu">
+          <Set net="3V3">
+            <Pad><Location x="12" y="26"/><StandardPrimitiveRef id="TP"/><PinRef componentRef="TP1" pin="1"/></Pad>
+            <Features>
+              <Location x="0" y="0"/>
+              <Polyline><PolyBegin x="12" y="26"/><PolyStepSegment x="25" y="26"/>
+              <PolyStepSegment x="30" y="21"/><LineDesc lineEnd="ROUND" lineWidth="0.3"/></Polyline>
+            </Features>
+          </Set>
+        </LayerFeature>
+        <LayerFeature layerRef="B.Cu">
+          <Set net="GND">
+            <Pad><Location x="48" y="14"/><StandardPrimitiveRef id="TP"/><PinRef componentRef="TP2" pin="1"/></Pad>
+          </Set>
+        </LayerFeature>
+      </Step>
+    </CadData>
+  </Ecad>
+</IPC-2581>
