@@ -15,4 +15,6 @@ releases/
 *.lnk
 *.probe
 .conda/
+Probe-Python/
+Probe-Python-*/
 /Probe-*-windows-x64.zip

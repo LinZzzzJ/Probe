@@ -17,8 +17,11 @@ from urllib.parse import urlsplit, unquote
 from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parent
-VERSION = "1.0.0"
-STATIC = ROOT / 'dist'
+VERSION = "1.1.0"
+DESKTOP = Path(os.environ.get("PROBE_DESKTOP_HOME", ROOT)).resolve()
+STATIC = DESKTOP / 'dist'
+if "PROBE_DESKTOP_HOME" in os.environ:
+    sys.path.insert(1, str(DESKTOP / "dependencies.zip"))
 MAX = 48 * 1024 * 1024
 mimetypes.add_type("application/javascript", ".js")
 mimetypes.add_type("text/css", ".css")
@@ -120,6 +123,11 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/status":
             from server import instruments
             return self.reply(200, instruments.status())
+        if path == "/api/desktop-state" and getattr(self.server, "managed", False):
+            from server import instruments
+            from server import bench
+            return self.reply(200, {"busy": instruments._BUSY.locked() or
+                                    (bench._workbench is not None and bench._workbench.poll() is None)})
         if path == "/api/health":
             return self.reply(200, {"product": "Probe", "version":VERSION})
         if path == "/favicon.ico":
@@ -196,6 +204,7 @@ def main():
                 pass
         sys.exit("Port in use. Try --port 8740")
     http.dev = args.dev
+    http.managed = args.managed
     print("Probe  " + url + "  (Ctrl+C to stop)", flush=True)
     if args.managed:
         def follow_parent():
@@ -214,6 +223,8 @@ def main():
         from server import bench
         bench.shutdown()
         http.server_close()
+        if args.managed and bench.instruments._BUSY.acquire(timeout=3):
+            bench.instruments._BUSY.release()
 
 
 if __name__ == '__main__':

@@ -97,6 +97,9 @@ def read(payload):
 
 
 if __name__ == "__main__":
+    import os
+    if os.environ.get("PROBE_DESKTOP_HOME"):
+        sys.path.insert(0, str(Path(os.environ["PROBE_DESKTOP_HOME"]) / "dependencies.zip"))
     # Only add the exact wheel already cached by the source build, if present.
     import hashlib
     wheel = Path(__file__).resolve().parents[1] / ".tools/pack/pypdf-7.4.2-py3-none-any.whl"

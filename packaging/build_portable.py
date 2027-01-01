@@ -42,7 +42,7 @@ def webview(offline):
 
 
 def native_inputs():
-    return ("packaging/Desktop.cs", "packaging/Installer.cs", "packaging/build_native.py", "public/probe.ico", "package.json")
+    return ("packaging/Environment.cs","packaging/ProcessGroup.cs","packaging/Desktop.cs", "packaging/Installer.cs", "packaging/build_native.py", "public/probe.ico", "package.json")
 
 
 def desktop(files, version, offline):
@@ -63,7 +63,7 @@ def desktop(files, version, offline):
 
 # No directory copy, tracked-tree export or recursive glob. New files need review.
 APP = (
-    "run.py", "CHANGELOG.md",
+    "run.py", "CHANGELOG.md","server/desktop_update.py",
     "server/bench_guard.py", "server/bench_files.py", "server/bench_plan.py", "server/bench_run.py", "server/bench.py", "server/bench_sdk.py", "server/updates.py", "server/study.py", "server/library.py", "server/__init__.py", "server/ai.py", "server/instruments.py", "server/eda.py",
     "server/altium.py", "server/eda_kicad.py", "server/eda_easyeda.py", "server/eda_model.py",
     "examples/AltiumPulse.PcbDoc", "examples/AltiumPulse.SchDoc", "examples/AltiumPulse.xml",
@@ -121,6 +121,8 @@ def runtime(offline):
             if re.fullmatch(r"pypdf/[a-zA-Z0-9_/]+\.py", name):
                 files["runtime/" + name] = pdf.read(name)
         files["licenses/pypdf.txt"] = pdf.read("pypdf-7.4.2.dist-info/licenses/LICENSE")
+    files["dependencies.zip"] = archive({key[8:]:value for key,value in files.items()
+        if key.startswith(("runtime/pypdf/", "runtime/olefile/")) and key.endswith(".py")})
     return files
 
 

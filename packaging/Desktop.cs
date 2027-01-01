@@ -14,6 +14,12 @@ sealed class Workbench : Form
     readonly WebView2 view = new WebView2();
     readonly Label status = new Label();
     Process server;
+    ProcessGroup group;
+    bool updating, closing;
+    string origin;
+    string profile;
+    string python;
+    readonly ProgressBar bar = new ProgressBar { Dock=DockStyle.Bottom, Style=ProgressBarStyle.Marquee, Height=4 };
     int result = 1;
 
     Workbench(bool test)
@@ -37,6 +43,15 @@ sealed class Workbench : Form
         Controls.Add(view);
         Controls.Add(status);
         status.BringToFront();
+        Controls.Add(bar);
+        FormClosing += (o,e) => {
+            if(updating){e.Cancel=true;return;}
+            if(!smoke && result==0 && server!=null && !server.HasExited && Busy() &&
+                MessageBox.Show(this,"有仪器任务或由 Probe 启动的 openEXP 窗口。退出将中止任务并关闭关联窗口，设备输出可能保持。请先确认设备状态并保存工作。继续退出？","Probe",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes){
+                e.Cancel=true;return;
+            }
+            closing=true;
+        };
         Shown += Start;
         FormClosed += delegate { StopService(); };
     }
@@ -45,22 +60,51 @@ sealed class Workbench : Form
     {
         try
         {
-            string folder = AppDomain.CurrentDomain.BaseDirectory;
-            string port = smoke ? "8746" : "8740";
-            string origin = "http://127.0.0.1:" + port + "/";
-            var launch = new ProcessStartInfo(Path.Combine(folder, "runtime", "python.exe"),
-                "-I -B -u run.py --managed --port " + port);
-            launch.WorkingDirectory = folder;
-            launch.UseShellExecute = false;
-            launch.CreateNoWindow = true;
-            launch.RedirectStandardOutput = launch.RedirectStandardInput = true;
-            server = Process.Start(launch);
+            string port=smoke?"8746":"8740";
+            origin="http://127.0.0.1:"+port+"/";
+            status.Text="正在检查运行环境…";
+            python=smoke?Environment.GetEnvironmentVariable("PROBE_TEST_PYTHON"):LocalSetup.Saved;
+            if(smoke && String.IsNullOrEmpty(python))python=LocalSetup.Embedded;
+            bool pick=!smoke && (python=="" || (ModifierKeys&Keys.Shift)!=0 ||
+                Array.IndexOf(Environment.GetCommandLineArgs(),"--settings")>=0);
+            if(!pick) {
+                try{await Task.Run(()=>LocalSetup.Validate(python));}
+                catch(Exception err){
+                    if(smoke)throw;
+                    if(closing)return;
+                    MessageBox.Show(this,err.Message,"Probe · 请重新选择环境");
+                    pick=true;
+                }
+            }
+            if(closing)return;
+            if(pick)using(var dialog=new EnvironmentPicker(python,true)){
+                if(dialog.ShowDialog(this)!=DialogResult.OK){Close();return;}
+                python=dialog.Python;
+            }
+            status.Text="正在打开工作台…";
+            if(!smoke)Shortcut();
+            string gate="import sys,os,runpy;assert sys.stdin.buffer.readline().strip()==b'start';sys.path.insert(0,os.environ['PROBE_PROJECT_HOME']);runpy.run_module('run',run_name='__main__')";
+            var launch=LocalSetup.Command(python,"-I -B -X utf8 -u -c \""+gate+"\" --managed --port "+port);
+            group=new ProcessGroup();
+            server=group.Launch(launch);
+            server.BeginErrorReadLine();
             // Only navigate after our own child has bound its exclusive socket.
             var ready = server.StandardOutput.ReadLineAsync();
             if (await Task.WhenAny(ready, Task.Delay(15000)) != ready ||
                 !(await ready ?? "").StartsWith("Probe  " + origin + "  ", StringComparison.Ordinal))
                 throw new Exception("无法启动本地服务。请确认端口 " + port + " 可用。");
-            string profile = smoke ? Path.Combine(Path.GetTempPath(), "Probe-smoke-" + Guid.NewGuid())
+            if(closing)return;
+            server.EnableRaisingEvents=true;
+            server.Exited+=delegate {
+                if(!IsHandleCreated || closing)return;
+                try{BeginInvoke(new Action(()=>{
+                    if(closing)return;
+                    result=1;
+                    if(!smoke)MessageBox.Show(this,"本地服务已停止，请重新打开 Probe。","Probe");
+                    Close();
+                }));}catch(InvalidOperationException){}
+            };
+            profile = smoke ? Path.Combine(Path.GetTempPath(), "Probe-smoke-" + Guid.NewGuid())
                 : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                                "Probe", "WebView");
             var environment = await CoreWebView2Environment.CreateAsync(null, profile);
@@ -68,7 +112,9 @@ sealed class Workbench : Form
             if (IsDisposed || server.HasExited) throw new Exception("本地服务已停止。");
             var core = view.CoreWebView2;
             core.Settings.AreHostObjectsAllowed = false;
-            core.Settings.IsWebMessageEnabled = false;
+            core.Settings.IsWebMessageEnabled = true;
+            core.WebMessageReceived += Message;
+            await core.AddScriptToExecuteOnDocumentCreatedAsync("if(location.href==='"+origin+"')window.probeDesktop='"+(LocalSetup.Checkout?"source":"portable")+"';");
             core.Settings.IsPasswordAutosaveEnabled = false;
             core.Settings.IsGeneralAutofillEnabled = false;
             core.Settings.AreDevToolsEnabled = false;
@@ -81,33 +127,108 @@ sealed class Workbench : Form
                 if (e.Uri == "https://github.com/LinZzzzJ/Probe/releases/latest")
                     Process.Start(new ProcessStartInfo(e.Uri) { UseShellExecute = true });
             };
-            core.NavigationCompleted += (o,e) => {
-                if (e.IsSuccess) { status.Hide(); result = 0; }
+            core.NavigationCompleted += async (o,e) => {
+                if (e.IsSuccess) { status.Hide(); bar.Hide(); if(!smoke)result=0; }
                 else { status.Text = "无法载入工作台"; status.Show(); }
-                if (smoke) BeginInvoke(new Action(Close));
+                if(smoke) {
+                    try {
+                        for(int i=0;!closing && e.IsSuccess && i<150;i++){
+                            if(await core.ExecuteScriptAsync("!!(window.probeDesktop && document.querySelector('#root main, #root button'))")=="true"){result=0;break;}
+                            await Task.Delay(100);
+                        }
+                    } catch(Exception) {result=1;}
+                    if(!closing)Close();
+                }
             };
             core.Navigate(origin);
             if (smoke) { await Task.Delay(25000); if (!IsDisposed) Close(); }
         }
         catch (Exception e)
         {
-            if (IsDisposed) return;
-            if (!smoke) MessageBox.Show(e.Message + "\n请检查 WebView2 运行时，或改用文件夹内的 Probe.cmd。",
+            if (closing || IsDisposed) return;
+            if (!smoke) MessageBox.Show(e.Message + "\n请检查 WebView2 运行时。按住 Shift 启动可重新选择环境。",
                                          "Probe", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             Close();
         }
     }
 
+    static void Shortcut() {
+        try {
+            string target=Path.Combine(LocalSetup.Root,"Probe.exe"), path=Path.Combine(LocalSetup.Root,"Probe.lnk");
+            dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
+            dynamic link=shell.CreateShortcut(path);
+            if(File.Exists(path)){
+                string old=link.TargetPath;
+                if(!old.Equals(Path.Combine(LocalSetup.Root,"Probe.cmd"),StringComparison.OrdinalIgnoreCase))return;
+            }
+            link.TargetPath=target;
+            link.WorkingDirectory=LocalSetup.Root;
+            link.Arguments="";
+            link.WindowStyle=1;
+            link.IconLocation=target+",0";
+            link.Save();
+        } catch(Exception) { /* Read-only checkouts can still launch. */ }
+    }
+
+    bool Busy() {
+        try {
+            var req=System.Net.WebRequest.Create(origin+"api/desktop-state");
+            req.Timeout=1000;req.Proxy=null;
+            using(var response=req.GetResponse())
+            using(var reader=new StreamReader(response.GetResponseStream()))
+                return !reader.ReadToEnd().Replace(" ","").Contains("\"busy\":false");
+        }catch{return true;}
+    }
+
+    async void Message(object sender,CoreWebView2WebMessageReceivedEventArgs e) {
+        if(smoke||closing||updating||e.Source!=origin||view.CoreWebView2.Source!=origin||server.HasExited)return;
+        string action=e.WebMessageAsJson;
+        try{
+            if(action=="\"probe-settings\""){
+                using(var dialog=new EnvironmentPicker(LocalSetup.Saved,false))dialog.ShowDialog(this);
+                return;
+            }
+            if(action!="\"probe-upgrade\"")return;
+            if(Busy()){MessageBox.Show(this,"请先结束仪器任务，并关闭关联的 openEXP 窗口。","Probe");return;}
+            string prompt=LocalSetup.Checkout?"从官方 GitHub 获取 main，试运行通过后快进当前分支。":"下载并校验最新发布包，在独立目录试运行，保留原版本。";
+            if(MessageBox.Show(this,prompt+"\n将运行未签名的新版程序。请先备份工程。继续？","Probe · 更新",MessageBoxButtons.OKCancel,MessageBoxIcon.Question)!=DialogResult.OK)return;
+            updating=true;
+            view.Enabled=false;
+            status.Text="正在获取并试运行新版…";
+            status.Show();bar.Show();status.BringToFront();
+            var command=LocalSetup.Command(LocalSetup.Embedded,"-I -B -X utf8 -u \""+Path.Combine(LocalSetup.Host,"server","desktop_update.py")+"\" "+(LocalSetup.Checkout?"source":"portable"));
+            string selected=LocalSetup.Saved;
+            command.EnvironmentVariables["PROBE_TEST_PYTHON"]=selected==LocalSetup.Embedded?"":selected;
+            using(var jobs=new ProcessGroup())
+            using(var worker=jobs.Launch(command)){
+                worker.BeginErrorReadLine();
+                string message=await worker.StandardOutput.ReadToEndAsync();
+                worker.WaitForExit();
+                MessageBox.Show(this,message.Trim()==""?"更新未完成，请稍后重试。":message.Trim(),"Probe · 更新");
+                if(worker.ExitCode==10){updating=false;Close();}
+            }
+        }catch(Exception err){MessageBox.Show(this,err.Message,"Probe");}
+        finally{updating=false;if(!closing){view.Enabled=true;status.Hide();bar.Hide();}}
+    }
+
     void StopService()
     {
-        if (server == null) return;
+        view.Dispose();
+        if (server == null) { if(group!=null)group.Dispose(); return; }
         try {
             if (!server.HasExited) {
                 server.StandardInput.Close();
-                server.WaitForExit(2500);
+                server.WaitForExit(4500);
             }
         } catch (InvalidOperationException) { }
-        finally { server.Dispose(); }
+        finally {
+            group.Dispose();
+            server.WaitForExit(1500);
+            server.Dispose();
+            if(smoke && profile!=null) {
+                for(int i=0;i<10;i++)try{Directory.Delete(profile,true);break;}catch(IOException){Thread.Sleep(100);}catch(UnauthorizedAccessException){break;}
+            }
+        }
     }
 
     [STAThread]
