@@ -75,8 +75,10 @@ import { Hub, Preferences, useSizing, readPreference, type StudioProps } from '.
 
 import { Sheet, Photo } from './Sheet'
 import { Library } from './Library'
+import { Topology } from './Topology'
 type Panel =
   | 'home'
+  | 'topology'
   | 'library'
   | 'sheet'
   | 'photo'
@@ -98,6 +100,7 @@ type Panel =
 const titles: Record<Panel, string> = {
   search: '快速查找',
   home: '工程首页',
+  topology: '系统拓扑',
   library: '器件与资料',
   sheet: '原理图',
   photo: '实物对齐',
@@ -556,6 +559,7 @@ function Workbench({
     sheet: () => <Sheet board={board} pt={found ?? s?.point} locate={inspect} />,
     photo: () => <Photo p={p} update={store} pt={found ?? s?.point} />,
     library: () => <Library p={p} update={store} locate={inspect} locked={wait} />,
+    topology: () => <Topology p={p} update={store} locate={inspect} />,
     home: () => <Hub {...studio} locked={wait} />,
     preferences: () => (
       <Preferences
@@ -592,6 +596,7 @@ function Workbench({
     explore: () => (
       <>
         <div className="pills">
+          <button onClick={() => open('topology')}>系统拓扑</button>
           <button onClick={() => open('sheet')}>原理图</button>
           <button onClick={() => open('photo')}>实物对齐</button>
           <button onClick={() => open('library')}>器件与资料</button>

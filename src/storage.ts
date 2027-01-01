@@ -2,6 +2,7 @@ import { api, suggest, type Session, type Board, type Mode } from './model'
 export type Alignment = { x: number; y: number; z: number; angle: number }
 export const centered = { x: 0, y: 0, z: 0, angle: 0 }
 export type Project = Session & {
+  links?: import('./topology').Link[]
   bom?: import('./library').PartData[]
   docs?: import('./library').Guide[]
   photo?: { file: File; corners: { x: number; y: number }[] }

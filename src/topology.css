@@ -1,0 +1,70 @@
+.flowBar,
+.pathLine {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.flowBar {
+  flex-wrap: wrap;
+}
+.flowBar select {
+  flex: 1;
+  min-width: 100px;
+  max-width: 63%;
+}
+.powerTree {
+  padding: 14px;
+  background: var(--light);
+  border-radius: 15px;
+  display: grid;
+  gap: 12px;
+  max-height: 34vh;
+  overflow: auto;
+}
+.pathLine {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1fr) 18px minmax(0, 1fr) auto;
+  color: var(--subtle);
+}
+.pathLine button {
+  min-height: 38px;
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 550;
+  font-size: 13px;
+  border: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.pathLine button:nth-child(3) {
+  border: 1px dashed var(--stroke);
+}
+.pathLine.confirmed button:nth-child(3) {
+  border: 1px solid var(--green);
+}
+.pathLine button.chosen {
+  border-color: var(--blue);
+  background: var(--pale);
+  color: var(--blue);
+}
+.pathLine button:last-child {
+  color: var(--blue);
+  background: none;
+  border: none;
+  padding: 0 4px;
+  font-size: 12px;
+}
+.pathLine.confirmed button:last-child {
+  color: var(--green);
+}
+.pathLine svg {
+  width: 16px;
+}
+@media (max-width: 540px) {
+  .pathLine {
+    gap: 3px;
+  }
+  .pathLine button:last-child {
+    grid-column: 1/-1;
+    min-height: 24px;
+  }
+}
