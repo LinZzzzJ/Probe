@@ -1,3 +1,20 @@
+@import './design.css';
+:root[data-theme='dark'] #launch {
+  color: var(--ink);
+}
+:root[data-theme='dark'] .launch-paper {
+  background: radial-gradient(ellipse at 50% 40%, #152c49, #141a24 39%, #101114 76%);
+}
+:root[data-theme='dark'] :is(.launch-tagline, .launch-info, #launch-skip) {
+  color: var(--muted);
+}
+:root[data-theme='dark'] .launch-circuit circle {
+  fill: #172537;
+  stroke: #406081;
+}
+:root[data-theme='dark'] .launch-axis::before {
+  opacity: 0.19;
+}
 /* The splash is present in the document before the workbench bundle loads. */
 #launch {
   --settle: cubic-bezier(0.2, 0.75, 0.2, 1);

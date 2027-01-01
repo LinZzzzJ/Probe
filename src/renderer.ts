@@ -130,12 +130,13 @@ export function engine(host: HTMLDivElement, b: Board) {
   const parent = new T.Group()
   let shell: T.Group | undefined
   const textures: Partial<Record<Side, HTMLCanvasElement>> = {}
+  const sky = new T.HemisphereLight(0xf2f7ff, 0xe6f2ff, 2.2)
+  const light = new T.DirectionalLight(0xfffcf1, 2.2)
   if (render) {
     parent.add(drawSide(b, 'top'), drawSide(b, 'bottom'))
     scene.add(parent)
-    const light = new T.DirectionalLight(0xfffcf1, 2.2)
     light.position.set(-50, -28, 84)
-    scene.add(new T.HemisphereLight(0xf2f7ff, 0xe6f2ff, 2.2), light)
+    scene.add(sky, light)
     render.setPixelRatio(Math.min(2, devicePixelRatio))
   }
   host.appendChild(canvas)
@@ -148,7 +149,9 @@ export function engine(host: HTMLDivElement, b: Board) {
     v.applyMatrix4(parent.matrixWorld)
     return { x: width / 2 + ratio * v.x, y: height / 2 - ratio * v.y }
   }
-  function draw(view: View, model?: T.Group) {
+  function draw(view: View, model?: T.Group, dark = false) {
+    sky.intensity = dark ? 1.55 : 2.2
+    light.intensity = dark ? 2.55 : 2.2
     state = view
     const w = host.clientWidth,
       h = host.clientHeight

@@ -1,4 +1,4 @@
-import { useState, useRef, useLayoutEffect, useEffect } from 'react'
+import { useState, useRef, useSyncExternalStore, useLayoutEffect, useEffect } from 'react'
 import {
   Box,
   Scan,
@@ -11,6 +11,7 @@ import {
   Minimize,
   ChevronDown,
 } from 'lucide-react'
+import { isDark, subscribe } from './appearance'
 import type { Group } from 'three'
 import { defaultView, engine, type View } from './renderer'
 import { type Board, type Point, type Step, pointName, allPoints, componentLocation } from './model'
@@ -81,6 +82,7 @@ function Network({ board, step, pick }: { board: Board; step?: Step; pick: (p: P
 
 const changeZoom = (v: View, z: number) => ({ ...v, zoom: Math.max(0.3, Math.min(z, 8)) })
 export function Workspace({ board, step, shell, onShell, onPick, focus, toggle, find }: Props) {
+  const dark = useSyncExternalStore(subscribe, isDark)
   const area = useRef<HTMLDivElement>(null),
     scene = useRef<ReturnType<typeof engine> | null>(null)
   const [view, set] = useState<View>(defaultView()),
@@ -126,7 +128,7 @@ export function Workspace({ board, step, shell, onShell, onPick, focus, toggle, 
   useLayoutEffect(() => {
     const api = scene.current
     if (!api) return
-    api.draw(view, shell)
+    api.draw(view, shell, dark)
     const arr: Marker[] = []
     const add = (p: Point | undefined, kind: Marker['kind']) => {
       if (!p || p.side !== view.side) return
@@ -139,7 +141,7 @@ export function Workspace({ board, step, shell, onShell, onPick, focus, toggle, 
       add(step?.ground, 'ref')
     }
     setMarks(arr)
-  }, [board, view, size, step, find, shell])
+  }, [board, view, size, step, find, shell, dark])
   useEffect(() => {
     const arr = find ? [find] : [step?.point, step?.ground]
     warn(
@@ -270,7 +272,7 @@ export function Workspace({ board, step, shell, onShell, onPick, focus, toggle, 
                   h - 96,
                   Math.max(y + 48, h * 0.5 + board.height * (scene.current?.scale() || 0) * 0.5 + 32)
                 )
-            const color = m.kind === 'find' ? '#1673f8' : top ? '#ee4745' : '#24272c'
+            const color = m.kind === 'find' ? 'var(--blue)' : top ? 'var(--positive)' : 'var(--negative)'
             return (
               <div key={m.kind} className="overlay" style={{ color }}>
                 <svg width="100%" height="100%">

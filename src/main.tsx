@@ -48,6 +48,7 @@ import {
   padPoints,
   samePoint,
 } from './model'
+import { AppearanceMenu } from './AppearanceMenu'
 import { launch } from './launch'
 import { Workspace } from './Workspace'
 import {
@@ -740,6 +741,7 @@ function Workbench({
             <Sparkles size={17} />
             <span>AI 助手</span>
           </button>
+          <AppearanceMenu />
           <button title="AI 接口设置" onClick={() => open('settings')}>
             <Settings size={19} />
           </button>
