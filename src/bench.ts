@@ -25,7 +25,13 @@ export type Catalog = {
   devices: Driver[]
   counts: { visa: number; actions: number; blocks: number; dedicated: number }
 }
-export type Slot = { id: string; name: string; model: string; address: string }
+export type Slot = {
+  bounds?: Record<string, number | undefined>
+  id: string
+  name: string
+  model: string
+  address: string
+}
 export type Assignment = {
   project: string
   step: string

@@ -106,7 +106,9 @@ def measure(payload: dict) -> dict:
     if not _BUSY.acquire(blocking=False):
         raise RuntimeError("已有测量正在进行，请等本次读数结束。")
     try:
-        return _run(request)
+        from .bench_guard import single
+        with single():
+            return _run(request)
     finally:
         _BUSY.release()
 
@@ -196,7 +198,9 @@ def waveform(payload):
     if not _BUSY.acquire(blocking=False):
         raise RuntimeError("已有测量正在进行。")
     try:
-        return _run(data)
+        from .bench_guard import single
+        with single():
+            return _run(data)
     finally:
         _BUSY.release()
 

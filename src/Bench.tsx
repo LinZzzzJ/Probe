@@ -95,6 +95,27 @@ import type { Mentor } from './BenchAI'
 type Props = { mentor: Mentor; locked: (b: boolean) => void; settings: () => void; wave: () => void }
 export function Bench({ mentor, settings, wave, locked }: Props) {
   const [diagnose, consult] = useState(false)
+  const [busy, hold] = useState(false)
+  const [blocked, block] = useState(false),
+    [verified, sign] = useState('')
+  async function interlock(verify = false) {
+    try {
+      const r = await api<{ blocked: boolean }>('bench', {
+        action: 'interlock',
+        verified: verify ? verified : undefined,
+      })
+      block(r.blocked)
+      if (verify) {
+        sign('')
+        note('')
+      }
+    } catch (e) {
+      note((e as Error).message)
+    }
+  }
+  useEffect(() => {
+    if (!busy) void interlock()
+  }, [busy])
   const [home, start] = useState(true),
     [files, manage] = useState(false),
     [last, finish] = useState<Latest>(),
@@ -117,7 +138,6 @@ export function Bench({ mentor, settings, wave, locked }: Props) {
     reset()
   }
   const [flow, run] = useState(false),
-    [busy, hold] = useState(false),
     [focusStep, go] = useState('')
   const lock = (b: boolean) => {
     hold(b)
@@ -256,6 +276,24 @@ export function Bench({ mentor, settings, wave, locked }: Props) {
           </button>
         </div>
       </fieldset>
+      {blocked && (
+        <div className="benchAlert wrap">
+          <span>上轮实机已中断。现场核对供电、负载和输出，确认其他程序已停止后输入「已现场核对」。</span>
+          <input
+            style={{ maxWidth: 136 }}
+            aria-label="现场核对"
+            value={verified}
+            onChange={(e) => sign(e.target.value)}
+          />
+          <button
+            className="link"
+            disabled={busy || verified !== '已现场核对'}
+            onClick={() => interlock(true)}
+          >
+            解除暂停
+          </button>
+        </div>
+      )}
       {error && (
         <div role="alert" className="benchAlert">
           {error}
@@ -623,6 +661,36 @@ export function Bench({ mentor, settings, wave, locked }: Props) {
                     移除
                   </button>
                 </div>
+              )}
+              {slot && ['电子负载', '直流电源', '波形发生器', '射频信号源'].includes(d.kind) && (
+                <details className="mentorData">
+                  <summary>输出指令上限 · 实机数值设置前核对</summary>
+                  <div className="slotFields">
+                    {['V', 'A', 'W', 'Vpp'].map((unit) => (
+                      <label key={unit}>
+                        最大绝对值 {unit}
+                        <input
+                          type="number"
+                          min={0}
+                          step="any"
+                          value={slot.bounds?.[unit] ?? ''}
+                          onChange={(e) =>
+                            edit({
+                              ...slot,
+                              bounds: {
+                                ...slot.bounds,
+                                [unit]: e.target.value ? Number(e.target.value) : undefined,
+                              },
+                            })
+                          }
+                        />
+                      </label>
+                    ))}
+                  </div>
+                  <small>
+                    适用直流电压、电流、功率设定及专用峰峰值参数。不能代替仪器保护或验证当前输出。
+                  </small>
+                </details>
               )}
               <div className="opsBar">
                 <label className="rackSearch">

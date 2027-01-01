@@ -772,7 +772,7 @@ export function BenchRun({
           ) : running ? (
             <button className="secondary" disabled={busy || job?.stopping} onClick={() => action('stop')}>
               <Square size={14} />
-              请求停止
+              停止后续操作
             </button>
           ) : (
             <>

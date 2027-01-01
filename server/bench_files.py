@@ -14,7 +14,7 @@ def export_file(plan, catalog):
 
     if any(s.get("gate") is not None or s["op"].startswith("dg5251.") for s in plan["steps"]):
         raise ValueError("openEXP 实验无法保留 Probe 的停止区间或 DG5251 专用扩展。请改用 Probe 方案。")
-    data, _ = script(plan, catalog, False)
+    data, _ = script(plan, catalog, False, enforce=False)
     with TemporaryDirectory() as folder:
         path = Path(folder) / "experiment.json"
         exp.save_experiment(path, data)
@@ -84,7 +84,7 @@ def import_file(document, catalog):
             slots[model, addr] = {"id": uuid4().hex, "name": model, "model": model, "address": addr}
         steps.append({"id": uuid4().hex, "slot": slots[model, addr]["id"], "op": key, "params": params})
     plan = {"slots": list(slots.values()), "steps": steps}
-    compiled, _ = script(plan, catalog, False)
+    compiled, _ = script(plan, catalog, False, enforce=False)
     # Do not silently change port verification, custom timeouts or capture filters.
     for family in families:
         keys = {

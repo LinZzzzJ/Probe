@@ -96,7 +96,7 @@ def bind(draft, family, model, addr, demo):
         draft["capture"].update(dumpcap_path=tool, interface_id=interface, host_ip=ip, dst_port=port)
 
 
-def script(plan, catalog, demo):
+def script(plan, catalog, demo, *, enforce=True):
     from detector_gui import bench_blocks as blocks
     from detector_gui import experiment_model as exp
     from detector_gui import resources
@@ -134,6 +134,10 @@ def script(plan, catalog, demo):
             if not isinstance(params, dict) or set(params) != set(op["params"]):
                 raise ValueError("参数不匹配。")
             validate_values(params)
+            if enforce and not demo and op["sensitive"]:
+                from bench_guard import check_output
+
+                check_output(model, d["kind"], key, params, slot.get("bounds"))
             addr = address(slot, d, demo, slots.index(slot))
             if addr and resources_in_use.setdefault(resources.canonical(addr), slot["id"]) != slot["id"]:
                 raise ValueError("两台设备使用相同的连接地址。")

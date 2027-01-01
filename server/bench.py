@@ -7,7 +7,7 @@ from threading import Lock, Thread
 from time import monotonic, time
 from uuid import uuid4
 
-from . import instruments
+from . import instruments, bench_guard
 
 
 def launch():
@@ -64,6 +64,7 @@ class Job:
         self.id = uuid4().hex
         self.proc = None
         self.events = []
+        self.lease = None
         self.stopping = False
         self.status = "running"
         self.message = ""
@@ -123,7 +124,10 @@ class Job:
                 )
                 self.message = result.get("message", "")
                 self.spec = {"mode": self.spec["mode"]}
-            instruments._BUSY.release()
+            try:
+                bench_guard.release(self.lease, self.status == "success")
+            finally:
+                instruments._BUSY.release()
 
 
 def start(data):
@@ -143,8 +147,14 @@ def start(data):
             raise ValueError("需再次确认敏感操作。")
         if not instruments._BUSY.acquire(blocking=False):
             raise ValueError("工作台正在采集，请等待释放。")
-        del _tickets[k]
         job = Job(spec)
+        if spec["mode"] == "live":
+            try:
+                job.lease = bench_guard.begin()
+            except BaseException:
+                instruments._BUSY.release()
+                raise
+        del _tickets[k]
         if len(_jobs) >= 12:
             del _jobs[next(iter(_jobs))]
         _jobs[job.id] = job
@@ -152,7 +162,9 @@ def start(data):
         try:
             worker.start()
         except Exception:
+            _jobs.pop(job.id, None)
             instruments._BUSY.release()
+            bench_guard.release(job.lease, True)
             raise
         return job.snapshot()
 
@@ -208,6 +220,8 @@ def workspace(data):
 
 def request(data):
     action = data.get("action")
+    if action == "interlock":
+        return bench_guard.status(data.get("verified") == "已现场核对")
     if action == "last":
         return last()
     if action == "workspace":
@@ -219,14 +233,14 @@ def request(data):
         return offline({"action": action, field: data[field]})
     if action == "diagnose":
         slots = data.get("slots")
-        if not isinstance(slots, list) or len(slots)>32 or not all(isinstance(s,dict) for s in slots):
+        if not isinstance(slots, list) or len(slots) > 32 or not all(isinstance(s, dict) for s in slots):
             raise ValueError("请检查设备列表。")
-        return offline({"action":"diagnose","slots":slots})
+        return offline({"action": "diagnose", "slots": slots})
     if action == "ports" and data.get("confirmed") is True:
         if not instruments._BUSY.acquire(blocking=False):
             raise ValueError("请先结束采集。")
         try:
-            return offline({"action":"ports"})
+            return offline({"action": "ports"})
         finally:
             instruments._BUSY.release()
     if action == "catalog":
