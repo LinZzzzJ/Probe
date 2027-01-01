@@ -1,10 +1,10 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { artwork } from './artwork'
+import { artwork, defaultLayers, type BoardLayers } from './artwork'
 import type { Board, Side, Point } from './model'
 
-function drawSide(b: Board, side: Side) {
-  const { canvas, solids } = artwork(b, side)
+function drawSide(b: Board, side: Side, layers: BoardLayers) {
+  const { canvas, solids } = artwork(b, side, layers)
   const { width: W, height: H } = b
   const group = new T.Group()
   const tex = new T.CanvasTexture(canvas)
@@ -70,12 +70,17 @@ function drawSide(b: Board, side: Side) {
     group.add(
       new T.Mesh(
         mergeGeometries(edges),
-        new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.24, roughness: 0.44 })
+        new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.31, roughness: 0.39 })
       )
     )
-    group.add(new T.Mesh(mergeGeometries(tops), skin))
+    group.add(
+      new T.Mesh(
+        mergeGeometries(tops),
+        new T.MeshStandardMaterial({ map: tex, roughness: 0.46, metalness: 0.15 })
+      )
+    )
   }
-  if (b.demo && side === 'top') {
+  if (b.demo && side === 'top' && layers.parts) {
     const port = (x: number, z: number, w: number, h: number, color: number) => {
       const mesh = new T.Mesh(new T.BoxGeometry(0.05, w, h), new T.MeshStandardMaterial({ color }))
       mesh.position.set(x, 1, z)
@@ -120,6 +125,18 @@ export const defaultView = (side: Side = 'top', flat = false): View => ({
   dx: 0,
   dy: 0,
 })
+export const boardScale = (b: Board, w: number, h: number) =>
+  Math.min((0.84 * w) / b.width, (Math.max(50, h - 122) * 0.76) / b.height)
+export function detailView(board: Board, p: Point, w: number, h: number, flat = false): View {
+  const target = defaultView(p.side, flat)
+  const scale = boardScale(board, w, h)
+  const zoom = Math.max(1.7, Math.min(6, (Math.min(w, h) * 0.48) / (scale * 14)))
+  const offset = new T.Vector3(p.x - board.width / 2, board.height / 2 - p.y, p.side === 'top' ? 0.82 : -0.82)
+  offset.applyEuler(
+    new T.Euler(flat ? 0 : target.tilt, p.side === 'top' ? 0 : Math.PI, flat ? 0 : target.roll, 'XZY')
+  )
+  return { ...target, zoom, dx: -offset.x * scale * zoom, dy: offset.y * scale * zoom }
+}
 export function engine(host: HTMLDivElement, b: Board) {
   const canvas = document.createElement('canvas')
   const webgl = canvas.getContext('webgl2', { alpha: true, antialias: true })
@@ -133,7 +150,7 @@ export function engine(host: HTMLDivElement, b: Board) {
   const sky = new T.HemisphereLight(0xf2f7ff, 0xe6f2ff, 2.2)
   const light = new T.DirectionalLight(0xfffcf1, 2.2)
   if (render) {
-    parent.add(drawSide(b, 'top'), drawSide(b, 'bottom'))
+    parent.add(drawSide(b, 'top', defaultLayers), drawSide(b, 'bottom', defaultLayers))
     scene.add(parent)
     light.position.set(-50, -28, 84)
     scene.add(sky, light)
@@ -149,7 +166,18 @@ export function engine(host: HTMLDivElement, b: Board) {
     v.applyMatrix4(parent.matrixWorld)
     return { x: width / 2 + ratio * v.x, y: height / 2 - ratio * v.y }
   }
-  function draw(view: View, model?: T.Group, dark = false) {
+  let activeLayers = defaultLayers
+  function draw(view: View, model?: T.Group, dark = false, layers = defaultLayers) {
+    if (activeLayers !== layers) {
+      if (shell) parent.remove(shell)
+      shell = undefined
+      dispose(parent)
+      parent.clear()
+      delete textures.top
+      delete textures.bottom
+      if (render) parent.add(drawSide(b, 'top', layers), drawSide(b, 'bottom', layers))
+      activeLayers = layers
+    }
     sky.intensity = dark ? 1.55 : 2.2
     light.intensity = dark ? 2.55 : 2.2
     state = view
@@ -172,7 +200,7 @@ export function engine(host: HTMLDivElement, b: Board) {
     }
     const plan = view.flat || !render
     if (shell) shell.visible = !plan
-    ratio = Math.min((0.82 * w) / b.width, ((h - 130) * 0.76) / b.height) * view.zoom
+    ratio = boardScale(b, w, h) * view.zoom
     const rad = Math.max(1000, b.width * 5, b.height * 5)
     camera.left = -w / (2 * ratio)
     camera.right = -camera.left
@@ -191,7 +219,7 @@ export function engine(host: HTMLDivElement, b: Board) {
     parent.updateMatrixWorld(true)
     if (render) render.render(scene, camera)
     else if (ctx) {
-      const im = (textures[view.side] ??= artwork(b, view.side).canvas)
+      const im = (textures[view.side] ??= artwork(b, view.side, layers).canvas)
       ctx.setTransform(1, 0, 0, 1, 0, 0)
       ctx.clearRect(0, 0, w * 2, h * 2)
       ctx.translate(w + view.dx * 2, h + view.dy * 2)

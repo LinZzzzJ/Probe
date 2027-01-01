@@ -1,6 +1,6 @@
-import { useState, useRef, useSyncExternalStore, useLayoutEffect, useEffect } from 'react'
+import { useState, useRef, useMemo, useSyncExternalStore, useLayoutEffect, useEffect } from 'react'
 import {
-  Box,
+  Crosshair,
   Scan,
   Minus,
   Plus,
@@ -13,7 +13,11 @@ import {
 } from 'lucide-react'
 import { isDark, subscribe } from './appearance'
 import type { Group } from 'three'
-import { defaultView, engine, type View } from './renderer'
+import { defaultLayers } from './artwork'
+import { inspectBoard, type Hit } from './inspection'
+import { BoardHover, LayerPicker } from './BoardOverlay'
+import './board.css'
+import { defaultView, engine, detailView, type View } from './renderer'
 import { type Board, type Point, type Step, pointName, allPoints, componentLocation } from './model'
 import { obstruction } from './mechanical'
 
@@ -82,6 +86,13 @@ function Network({ board, step, pick }: { board: Board; step?: Step; pick: (p: P
 
 const changeZoom = (v: View, z: number) => ({ ...v, zoom: Math.max(0.3, Math.min(z, 8)) })
 export function Workspace({ board, step, shell, onShell, onPick, focus, toggle, find }: Props) {
+  const index = useMemo(() => inspectBoard(board), [board])
+  const [hover, highlight] = useState<Hit>()
+  const [layers, change] = useState(defaultLayers)
+  const [showShell, show] = useState(true)
+  const [detail, magnify] = useState(false)
+  const frame = useRef(0)
+  const cancel = () => cancelAnimationFrame(frame.current)
   const dark = useSyncExternalStore(subscribe, isDark)
   const area = useRef<HTMLDivElement>(null),
     scene = useRef<ReturnType<typeof engine> | null>(null)
@@ -111,6 +122,8 @@ export function Workspace({ board, step, shell, onShell, onPick, focus, toggle, 
     observer.observe(el)
     const wheel = (e: WheelEvent) => {
       e.preventDefault()
+      cancel()
+      highlight(undefined)
       set((s) => changeZoom(s, s.zoom * (e.deltaY > 0 ? 0.9 : 1.11)))
     }
     el.addEventListener('wheel', wheel, { passive: false })
@@ -121,14 +134,10 @@ export function Workspace({ board, step, shell, onShell, onPick, focus, toggle, 
       scene.current = null
     }
   }, [board, canRender])
-  useEffect(() => {
-    if (find || step) set((s) => defaultView(find?.side || step?.point.side, s.flat))
-    if (find) setNet(false)
-  }, [step, find])
   useLayoutEffect(() => {
     const api = scene.current
     if (!api) return
-    api.draw(view, shell, dark)
+    api.draw(view, showShell ? shell : undefined, dark, layers)
     const arr: Marker[] = []
     const add = (p: Point | undefined, kind: Marker['kind']) => {
       if (!p || p.side !== view.side) return
@@ -141,7 +150,7 @@ export function Workspace({ board, step, shell, onShell, onPick, focus, toggle, 
       add(step?.ground, 'ref')
     }
     setMarks(arr)
-  }, [board, view, size, step, find, shell, dark])
+  }, [board, view, size, step, find, shell, dark, layers, showShell])
   useEffect(() => {
     const arr = find ? [find] : [step?.point, step?.ground]
     warn(
@@ -155,45 +164,105 @@ export function Workspace({ board, step, shell, onShell, onPick, focus, toggle, 
     )
   }, [board, view.side, step, find, shell])
   const flat = view.flat || flatOnly
-  const flip = () => set(defaultView(view.side === 'top' ? 'bottom' : 'top', flat))
+  const flip = () => {
+    cancel()
+    magnify(false)
+    set(defaultView(view.side === 'top' ? 'bottom' : 'top', flat))
+  }
   useEffect(() => {
     if (shell) {
+      show(true)
       setNet(false)
       set((s) => ({ ...s, flat: false }))
     }
   }, [shell])
   const [w, h] = size
+  const target = find ?? step?.point
+  function slide(to: View) {
+    cancel()
+    highlight(undefined)
+    if (Object.keys(to).every((k) => view[k as keyof View] === to[k as keyof View])) return
+    if (view.side !== to.side || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      set(to)
+      return
+    }
+    const begin = performance.now()
+    const animate = (now: number) => {
+      const t = Math.min(1, Math.max(0, (now - begin) / 375))
+      const k = 1 - (1 - t) ** 3
+      const mix = (a: number, b: number) => a + (b - a) * k
+      set({
+        ...to,
+        zoom: mix(view.zoom, to.zoom),
+        dx: mix(view.dx, to.dx),
+        dy: mix(view.dy, to.dy),
+        tilt: mix(view.tilt, to.tilt),
+        roll: mix(view.roll, to.roll),
+      })
+      if (t < 1) frame.current = requestAnimationFrame(animate)
+    }
+    frame.current = requestAnimationFrame(animate)
+  }
+  function centerPoint(close: boolean) {
+    if (!target || !w || !h) return
+    magnify(close)
+    slide(close ? detailView(board, target, w, h, flat) : defaultView(target.side, flat))
+  }
+  useEffect(() => {
+    if (find) setNet(false)
+    highlight(undefined)
+    if (!target) set(defaultView())
+    else if (!w || !h) set(defaultView(target.side, flat))
+    else centerPoint(!!find)
+    return cancel
+  }, [target, board])
+  useEffect(() => {
+    if (detail && target && w && h) {
+      cancel()
+      set(detailView(board, target, w, h, flat))
+    }
+  }, [w, h, flat])
+  function atPointer(e: React.PointerEvent) {
+    if (!scene.current || !area.current) return
+    const box = area.current.getBoundingClientRect()
+    return index.pick(
+      e.clientX - box.left,
+      e.clientY - box.top,
+      view.side,
+      scene.current.project,
+      layers.parts
+    )
+  }
   function pointerUp(e: React.PointerEvent) {
     const d = drag.current
     drag.current = null
-    if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4 || !scene.current) return
-    const box = area.current!.getBoundingClientRect()
-    let dist = 16,
-      near: Point | undefined
-    for (const p of allPoints(board)) {
-      if (p.side !== view.side) continue
-      const pos = scene.current.project(p),
-        r = Math.hypot(e.clientX - box.left - pos.x, e.clientY - box.top - pos.y)
-      if (r < dist) {
-        dist = r
-        near = p
-      }
-    }
-    if (near) onPick(near)
+    if (!d || e.button !== 0 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4) return
+    const hit = atPointer(e)
+    if (hit) onPick(hit.point)
   }
   return (
-    <section className={'workspace' + (focus ? ' focused' : '')}>
+    <section
+      className={
+        'workspace' + (focus ? ' focused' : '') + (view.zoom > 1.08 || view.dx || view.dy ? ' inspect' : '')
+      }
+    >
       <div
         ref={area}
         className="scene"
         onContextMenu={(e) => e.preventDefault()}
+        onPointerLeave={() => highlight(undefined)}
         onPointerDown={(e) => {
+          cancel()
+          highlight(undefined)
           e.currentTarget.setPointerCapture(e.pointerId)
           drag.current = { x: e.clientX, y: e.clientY, v: view, pan: flat || e.shiftKey || e.button !== 0 }
         }}
         onPointerMove={(e) => {
           const d = drag.current
-          if (!d) return
+          if (!d) {
+            if (e.pointerType !== 'touch') highlight(atPointer(e))
+            return
+          }
           const a = e.clientX - d.x,
             b = e.clientY - d.y
           set(
@@ -217,7 +286,7 @@ export function Workspace({ board, step, shell, onShell, onPick, focus, toggle, 
             {view.side === 'top' ? '正面' : '背面'}
             <ChevronDown size={13} />
           </button>
-          <div className="segment views">
+          <div className="segment views" onPointerDown={cancel}>
             <button
               disabled={flatOnly}
               title={flatOnly ? 'WebGL 不可用' : '三维板卡'}
@@ -242,10 +311,19 @@ export function Workspace({ board, step, shell, onShell, onPick, focus, toggle, 
               网络图
             </button>
           </div>
-          <div className="topTools">
-            <button className={shell ? 'blue' : ''} title="机械结构" onClick={onShell}>
-              <Box size={18} />
-            </button>
+          <div className="topTools" onPointerDown={cancel}>
+            <LayerPicker
+              layers={layers}
+              change={change}
+              model={!!shell}
+              show={showShell && !flat}
+              showModel={() => {
+                if (flat) set({ ...view, flat: false })
+                show(flat || !showShell)
+                setNet(false)
+              }}
+              open={onShell}
+            />
             <button title={focus ? '退出全屏' : '放大工作区'} onClick={toggle}>
               {focus ? <Minimize size={18} /> : <Maximize size={18} />}
             </button>
@@ -256,6 +334,17 @@ export function Workspace({ board, step, shell, onShell, onPick, focus, toggle, 
         <Network board={board} step={step} pick={onPick} />
       ) : (
         <>
+          {hover && scene.current && (
+            <BoardHover
+              hit={hover}
+              board={board}
+              project={scene.current.project}
+              nets={index.nets}
+              w={w}
+              h={h}
+              tracks={layers.tracks}
+            />
+          )}
           {marks.map((m) => {
             const top = m.kind !== 'ref',
               x = m.u,
@@ -274,7 +363,7 @@ export function Workspace({ board, step, shell, onShell, onPick, focus, toggle, 
                 )
             const color = m.kind === 'find' ? 'var(--blue)' : top ? 'var(--positive)' : 'var(--negative)'
             return (
-              <div key={m.kind} className="overlay" style={{ color }}>
+              <div key={m.kind + m.ref + (step?.id ?? '')} className="overlay" style={{ color }}>
                 <svg width="100%" height="100%">
                   <path
                     d={`M${x} ${y} L${x} ${labelY + (y - labelY) * 0.34} L${labelX} ${labelY}`}
@@ -285,7 +374,7 @@ export function Workspace({ board, step, shell, onShell, onPick, focus, toggle, 
                   />
                 </svg>
                 <button
-                  className="mark"
+                  className={'mark ' + m.kind}
                   title={pointName(m)}
                   onClick={() => onPick(m)}
                   style={{ left: x, top: y, width: sz * 1.7, height: sz * 1.7 }}
@@ -307,18 +396,31 @@ export function Workspace({ board, step, shell, onShell, onPick, focus, toggle, 
               </button>
             ))}
             {(!marks.length || marks.every((m) => m.u < 0 || m.u > w || m.v < 0 || m.v > h)) && step && (
-              <button onClick={() => set(defaultView(find?.side || step.point.side, flat))}>定位测点</button>
+              <button onClick={() => centerPoint(true)}>定位测点</button>
             )}
             {flatOnly && <small>WebGL 不可用 · 平面视图</small>}
           </div>
-          <div className="tools">
+          <div className="tools" onPointerDown={cancel}>
+            {target && (
+              <button
+                title="测点特写"
+                aria-label="测点特写"
+                aria-pressed={detail}
+                onClick={() => centerPoint(!detail)}
+              >
+                <Crosshair />
+              </button>
+            )}
             <button title="缩小" aria-label="缩小" onClick={() => set(changeZoom(view, view.zoom / 1.2))}>
               <Minus />
             </button>
             <button
               className="ratio"
               title="重置缩放"
-              onClick={() => set({ ...view, zoom: 1, dx: 0, dy: 0 })}
+              onClick={() => {
+                magnify(false)
+                set({ ...view, zoom: 1, dx: 0, dy: 0 })
+              }}
             >
               {Math.round(view.zoom * 100)}%
             </button>
@@ -326,13 +428,25 @@ export function Workspace({ board, step, shell, onShell, onPick, focus, toggle, 
               <Plus />
             </button>
             <em />
-            <button onClick={() => set(defaultView(view.side, flat))} title="适应窗口">
+            <button
+              onClick={() => {
+                magnify(false)
+                set(defaultView(view.side, flat))
+              }}
+              title="适应窗口"
+            >
               <Scan />
             </button>
-            <button title="翻转板卡" onClick={flip}>
+            <button title="翻转板卡" aria-label="翻转板卡" onClick={flip}>
               <FlipHorizontal2 />
             </button>
-            <button onClick={() => set(defaultView(step?.point.side || 'top', flat))} title="重置视角">
+            <button
+              onClick={() => {
+                magnify(false)
+                set(defaultView(target?.side || 'top', flat))
+              }}
+              title="重置视角"
+            >
               <RotateCcw />
             </button>
           </div>

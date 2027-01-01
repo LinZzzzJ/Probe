@@ -1,0 +1,146 @@
+.inspect .face,
+.inspect .topTools {
+  background: var(--glass);
+  padding-inline: 8px;
+  box-shadow: var(--shade);
+  border-radius: 10px;
+}
+.inspect .axis {
+  opacity: 0;
+}
+.inspect .topTools {
+  padding-inline: 2px;
+}
+.inspect .face:hover {
+  background: var(--float);
+}
+.layerMenu {
+  position: relative;
+  display: flex;
+}
+.layerList {
+  position: absolute;
+  top: 42px;
+  right: 0;
+  z-index: 6;
+  min-width: 154px;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  box-shadow: var(--shade);
+  background: var(--float);
+}
+.layerList button {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  padding: 10px 11px;
+  color: var(--ink);
+}
+.layerList button[aria-checked='false'] {
+  color: var(--muted);
+}
+.layerList button[aria-checked='true'] svg {
+  color: var(--blue);
+}
+.layerList button:hover {
+  background: var(--light);
+}
+.layerList button:last-child {
+  color: var(--blue);
+  margin-top: 5px;
+}
+.layerMenu button[aria-expanded='true'],
+.tools button[aria-pressed='true'] {
+  background: var(--pale);
+  color: var(--blue);
+}
+.hoverTip {
+  position: absolute;
+  display: grid;
+  gap: 2px;
+  transform: translate(-50%, -50%);
+  max-width: 176px;
+  padding: 8px 12px;
+  border-radius: 9px;
+  box-shadow: 0 6px 20px #05091136;
+  background: #101a2cf2;
+  color: white;
+  font-size: 12px;
+  pointer-events: none;
+}
+.hoverTip b,
+.hoverTip span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hoverTip span {
+  color: #b0ccd9;
+  font-size: 11px;
+}
+.workspace .topTools {
+  z-index: 4;
+}
+.hoverNet {
+  z-index: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mark.sense::after,
+  .mark.find::after {
+    content: '';
+    position: absolute;
+    inset: -5px;
+    border: 2px solid currentColor;
+    border-radius: 50%;
+    animation: locator 1.15s ease-out 2;
+    opacity: 0;
+  }
+  @keyframes locator {
+    from {
+      opacity: 1;
+      transform: scale(0.56);
+    }
+    to {
+      opacity: 0;
+      transform: scale(1.68);
+    }
+  }
+  .tag {
+    animation: tag-in 0.2s ease-out;
+  }
+  @keyframes tag-in {
+    from {
+      opacity: 0;
+    }
+  }
+}
+@container (max-width:480px) {
+  .workspace .face {
+    font-size: 0;
+    gap: 0;
+  }
+  .face svg:last-child {
+    display: none;
+  }
+  .workspace .topTools {
+    gap: 1px;
+    right: 6px;
+  }
+  .workspace .topTools button:not(.layerList button) {
+    padding: 5px;
+  }
+  .workspace .views button {
+    min-width: 32px;
+    padding-inline: 8px;
+  }
+  .workspace .tools button {
+    width: 29px;
+  }
+  .workspace .axis {
+    display: none;
+  }
+}
+.center {
+  container-type: inline-size;
+}
