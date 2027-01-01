@@ -21,7 +21,7 @@ function apply(next: Appearance) {
   document.documentElement.dataset.theme = theme
   document
     .querySelector('meta[name="theme-color"]')
-    ?.setAttribute('content', theme === 'dark' ? '#191a1d' : '#ffffff')
+    ?.setAttribute('content', theme === 'dark' ? '#1c1c1e' : '#ffffff')
   listeners.forEach((fn) => fn())
 }
 export function setAppearance(next: Appearance) {

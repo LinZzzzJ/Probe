@@ -79,7 +79,7 @@ export function Dialog({
       <section>
         <header>
           <h2>{title}</h2>
-          <button title="关闭" disabled={locked} onClick={close}>
+          <button title="关闭" aria-label="关闭" disabled={locked} onClick={close}>
             <X size={19} />
           </button>
         </header>
