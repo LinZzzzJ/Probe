@@ -10,6 +10,7 @@ import { Critique } from './Critique'
 import { caption, profileId, presets } from './profiles'
 import './research.css'
 const goals = {
+  reason: '假设验证',
   netlist: '器件解读',
   diagnosis: '故障定位',
   plan: '测试规划',
@@ -207,7 +208,7 @@ export function Research({
             )}
             <div className="pills">
               {(Object.keys(goals) as (keyof typeof goals)[])
-                .filter((t) => t !== 'netlist' || topic?.task === t)
+                .filter((t) => !['netlist', 'reason'].includes(t) || topic?.task === t)
                 .map((t) => (
                   <button
                     key={t}

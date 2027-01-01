@@ -19,6 +19,7 @@ type Door =
   | 'edit'
   | 'new'
   | 'topology'
+  | 'faultTree'
 type Props = {
   p: Project
   config: ApiConfig
@@ -132,7 +133,12 @@ export function Coach({ p, config, mode, open, start, update, locked }: Props) {
       </div>
       <div className="tutorLayout">
         <div className="stack">
-          <h3>想解决什么问题？</h3>
+          <div className="between">
+            <h3>想解决什么问题？</h3>
+            <button className="link" disabled={busy} onClick={() => open('faultTree')}>
+              故障树 →
+            </button>
+          </div>
           <textarea
             aria-label="调试目标"
             maxLength={560}

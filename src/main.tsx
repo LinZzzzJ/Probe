@@ -91,8 +91,10 @@ import type { Topic } from './reasoning'
 import { Specs } from './Specs'
 import { Coach, TaskStrip } from './Coach'
 import { decide, pause } from './mission'
+import { FaultTree } from './FaultTree'
 type Panel =
   | 'home'
+  | 'faultTree'
   | 'coach'
   | 'specs'
   | 'atlas'
@@ -123,6 +125,7 @@ type Panel =
 const titles: Record<Panel, string> = {
   search: '快速查找',
   home: '工程首页',
+  faultTree: '故障树',
   coach: 'AI 工程师',
   specs: '手册参数',
   atlas: '电路图谱',
@@ -151,6 +154,7 @@ const titles: Record<Panel, string> = {
   reset: '开始新一轮测试',
 }
 const englishTitles: Record<Panel, string> = {
+  faultTree: 'Fault tree',
   coach: 'AI engineer',
   specs: 'Datasheet',
   atlas: 'Circuit graph',
@@ -838,6 +842,9 @@ function Workbench({
         }}
       />
     ),
+    faultTree: () => (
+      <FaultTree p={p} mode={device.mode} go={go} review={investigate} link={() => open('topology')} />
+    ),
     home: () => <Hub {...studio} locked={wait} />,
     preferences: () => (
       <Preferences
@@ -881,6 +888,7 @@ function Workbench({
         <div className="pills">
           <button onClick={() => open('atlas')}>电路图谱</button>
           <button onClick={() => open('topology')}>系统拓扑</button>
+          <button onClick={() => open('faultTree')}>故障树</button>
           <button onClick={() => open('sheet')}>原理图</button>
           <button onClick={() => open('photo')}>实物对齐</button>
           <button onClick={() => open('library')}>器件与资料</button>
@@ -1400,6 +1408,7 @@ function Workbench({
                       ? '检查 U2 输入，再核对使能和负载。'
                       : s.troubleshoot || '核对接线、模式和判据。'}
                     <div className="checkActions">
+                      <button onClick={() => open('faultTree')}>故障树 →</button>
                       {check && (
                         <button title={check.title} onClick={() => reviewFault(check.index)}>
                           {saveBeforeCheck ? '记录并回查' : '回查'} {check.point.ref}

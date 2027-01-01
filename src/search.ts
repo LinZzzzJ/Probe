@@ -8,6 +8,7 @@ export type Destination =
       kind: 'command'
       panel:
         | 'home'
+        | 'faultTree'
         | 'coach'
         | 'specs'
         | 'atlas'
@@ -50,6 +51,7 @@ export function buildIndex(board: Board, steps: Step[], pins: Point[]) {
     )
   )
   const actions: Match[] = [
+    item('故障树', '比较异常解释与反例', { kind: 'command', panel: 'faultTree' }, '假设 故障树 排查'),
     item('AI 工程师', '输入目标，逐步调试', { kind: 'command', panel: 'coach' }, '新手 带我调试 向导 排查'),
     item(
       '手册参数',
