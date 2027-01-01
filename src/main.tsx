@@ -347,6 +347,7 @@ function Workbench({
   // Workspace draws its first frame in a layout effect before this effect runs.
   useEffect(onReady, [onReady])
   const [p, store] = useState(initial),
+    [guidedEdit, returnToPilot] = useState(false),
     [panel, setPanel] = useState<Panel | undefined>(() =>
       readPreference('start') === 'home' ? 'home' : undefined
     ),
@@ -519,7 +520,8 @@ function Workbench({
   }
   function close() {
     if (!busy) {
-      setPanel(undefined)
+      setPanel(guidedEdit ? 'pilot' : undefined)
+      returnToPilot(false)
       fail('')
     }
   }
@@ -904,6 +906,17 @@ function Workbench({
         critic={assigned('critique', config, assigned('pilot', config, assigned('bench', config)))}
         lock={wait}
         link={open}
+        amend={(i) => {
+          clear()
+          selectPin(undefined)
+          locate(undefined)
+          returnToPilot(true)
+          if (i === undefined || i < 0) open('new')
+          else {
+            store((prev) => ({ ...prev, current: i, pending: undefined, mission: pause(prev.mission) }))
+            open('edit')
+          }
+        }}
         save={(entries, goal, proof, start, analyses) => {
           const history = [...p.history, ...entries]
           store({
@@ -915,6 +928,7 @@ function Workbench({
               ...(p.investigations || []).filter((x) => !analyses.some((a) => a.when === x.when)),
             ].slice(0, 30),
             mission: {
+              guided: true,
               start,
               end: history.length,
               goal,
@@ -1276,7 +1290,10 @@ function Workbench({
           store({
             ...p,
             steps: copy,
-            mission: pause(p.mission),
+            mission:
+              guidedEdit && p.mission?.guided && !history.some((r) => r.step.id === step?.id)
+                ? { ...p.mission, order: copy.map((t) => t.id), active: false }
+                : pause(p.mission),
             current: index,
             sequence: p.sequence?.map((id) => (id === step?.id ? copy[index].id : id)),
             pending: undefined,

@@ -68,12 +68,13 @@ APP = (
     "server/altium.py", "server/eda_kicad.py", "server/eda_easyeda.py", "server/eda_model.py",
     "examples/AltiumPulse.PcbDoc", "examples/AltiumPulse.SchDoc", "examples/AltiumPulse.xml",
     "examples/Lid.stl", "examples/Pulse.kicad_pcb", "examples/Pulse.kicad_sch",
-    "docs/portable.md", "docs/altium.md", "docs/ai.md", "docs/import.md", "docs/mechanical.md", "docs/openexp.md",
+    "docs/guide.md", "docs/portable.md", "docs/altium.md", "docs/ai.md", "docs/import.md", "docs/mechanical.md", "docs/openexp.md",
     "plugins/kicad/probe_export.py", "plugins/kicad/README.md",
     "dist/index.html", "dist/probe.svg", "dist/probe.ico", "dist/probe.png",
     "public/probe.ico", "CreateShortcut.cmd",
 )
 LICENSES = {
+    "fflate": "fflate/LICENSE",
     "zod": "zod/LICENSE",
     "react": "react/LICENSE",
     "react-dom": "react-dom/LICENSE",

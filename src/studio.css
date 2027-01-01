@@ -174,3 +174,42 @@ dialog:has(.hub) {
     opacity: 0.6;
   }
 }
+.workModes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+.workModes button {
+  display: grid;
+  justify-content: stretch;
+  text-align: left;
+  gap: 5px;
+  padding: 17px 18px;
+  border-radius: 16px;
+  background: var(--light);
+}
+.workModes svg {
+  color: var(--blue);
+  margin-bottom: 9px;
+  width: 20px;
+  height: 20px;
+}
+.workModes small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.workModes button:hover {
+  background: var(--pale);
+}
+@media (max-width: 580px) {
+  .workModes {
+    grid-template-columns: 1fr;
+  }
+  .workModes button {
+    grid-template-columns: 26px 1fr auto;
+    align-items: center;
+  }
+  .workModes svg {
+    margin: 0;
+  }
+}

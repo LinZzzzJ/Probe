@@ -1,6 +1,9 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import {
   ArrowUpRight,
+  Route,
+  PanelsTopLeft,
+  RadioTower,
   FolderPlus,
   Settings2,
   RotateCcw,
@@ -17,7 +20,17 @@ import type { Board } from './model'
 import './studio.css'
 declare const __APP_VERSION__: string
 export type StudioPanel =
-  'home' | 'preferences' | 'projects' | 'device' | 'settings' | 'explore' | 'report' | 'ai' | 'reset'
+  | 'pilot'
+  | 'bench'
+  | 'home'
+  | 'preferences'
+  | 'projects'
+  | 'device'
+  | 'settings'
+  | 'explore'
+  | 'report'
+  | 'ai'
+  | 'reset'
 export type StudioProps = {
   p: Project
   open: (name: StudioPanel) => void
@@ -160,7 +173,7 @@ export function Hub({
     <section className="hub">
       <div className="hubHero">
         <div>
-          <small>PROBE　/　WORKSPACE</small>
+          <small>PROBE　/　{__APP_VERSION__}</small>
           <h3>{p.board.name}</h3>
           <p>
             {p.board.components.length} 个器件　·　{p.steps.length} 项测试　·　{p.history.length} 条记录
@@ -177,6 +190,23 @@ export function Hub({
         </div>
         <BoardPreview board={p.board} />
       </div>
+      <nav className="workModes" aria-label="工作方式">
+        <button disabled={busy} onClick={() => open('pilot')}>
+          <Route />
+          <b>引导调试</b>
+          <small>逐点测量，按结果调整</small>
+        </button>
+        <button disabled={busy} onClick={close}>
+          <PanelsTopLeft />
+          <b>工程工作台</b>
+          <small>自由选点与分析</small>
+        </button>
+        <button disabled={busy} onClick={() => open('bench')}>
+          <RadioTower />
+          <b>自动化测试</b>
+          <small>配置仪器与联动方案</small>
+        </button>
+      </nav>
       <div className="studioRow">
         <button disabled={busy} onClick={() => open('reset')}>
           <Plus />

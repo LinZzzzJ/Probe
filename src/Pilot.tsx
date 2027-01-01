@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   ArrowRight,
   Check,
@@ -18,6 +18,7 @@ import {
   measures,
   sources,
   type Mode,
+  type Step,
   type ApiConfig,
   type RecordEntry,
 } from './model'
@@ -33,6 +34,9 @@ import { scriptFor } from './narration'
 import { PilotBoard } from './PilotBoard'
 import { runConfirmed } from './pilotRun'
 import {
+  netDetails,
+  powerEstimate,
+  savedRound,
   choices,
   explainResult,
   paths,
@@ -62,6 +66,7 @@ type Props = {
   p: Project
   config: ApiConfig
   critic: ApiConfig
+  amend: (i?: number) => void
   lock: (v: boolean) => void
   link: (k: 'coach' | 'settings' | 'usage' | 'bench' | 'edit' | 'report' | 'photo' | 'topology') => void
   save: (
@@ -73,11 +78,12 @@ type Props = {
   ) => void
 }
 const reason = (e: unknown) => (e instanceof Error ? e.message : '操作未完成')
-export function Pilot({ p, config, critic, lock, link, save }: Props) {
+export function Pilot({ p, config, critic, lock, link, save, amend }: Props) {
   const steps = routed(p),
     key = JSON.stringify([steps, p.links, p.history.length, p.history.at(-1)?.when])
   const last = drafts.get(p.id),
     d = last?.key === key ? last : undefined
+  const resume = d?.history.length ? undefined : savedRound(p)
   const demo = !!p.board.demo
   const [goal, setGoal] = useState(d?.goal || p.mission?.goal || '检查供电与启动'),
     [history, setHistory] = useState<Turn[]>(d?.history || []),
@@ -141,6 +147,22 @@ export function Pilot({ p, config, critic, lock, link, save }: Props) {
   const prev = history.at(-1),
     s = idx === undefined ? undefined : steps[idx],
     focus = s || prev?.entry.step
+  const actionPanel = useRef<HTMLDivElement>(null)
+  const activeItem = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const panel = actionPanel.current,
+      item = activeItem.current
+    if (panel) panel.scrollTop = 0
+    if (item) {
+      const list = item.closest<HTMLElement>('.pNav')
+      if (list) {
+        const box = item.getBoundingClientRect(),
+          bounds = list.getBoundingClientRect()
+        if (box.top < bounds.top || box.bottom > bounds.bottom)
+          list.scrollTop += box.top - bounds.top - (bounds.height - box.height) / 2
+      }
+    }
+  }, [idx, history.length, route.state])
   const live = mode === 'openexp',
     ready = !!(config.model && config.baseUrl),
     good = steps.filter(
@@ -154,6 +176,7 @@ export function Pilot({ p, config, critic, lock, link, save }: Props) {
     try {
       await fn()
     } catch (e) {
+      follow(false)
       warn(reason(e))
     } finally {
       lock(false)
@@ -217,7 +240,7 @@ export function Pilot({ p, config, critic, lock, link, save }: Props) {
   }
   function take() {
     void act(live ? (preview ? '仪器采集中' : '准备预览') : '记录中', async () => {
-      if (!s) return
+      if (!s || missing) return
       let sample: Turn
       if (mode === 'demo' && demo) sample = turn(s, mode, demoReadings(s, fault))
       else {
@@ -232,6 +255,20 @@ export function Pilot({ p, config, critic, lock, link, save }: Props) {
         if (!verified) throw Error('请核对现场连接。')
         if (live && preview) {
           const { plan, preview: ticket } = preview
+          if (
+            plan.slots.some(
+              (selected) =>
+                !rack().slots.some(
+                  (slot) =>
+                    slot.id === selected.id &&
+                    slot.model === selected.model &&
+                    slot.address === selected.address
+                )
+            )
+          ) {
+            reset()
+            throw Error('仪器地址或型号已变动，请重新预览。')
+          }
           reset()
           const result = await runConfirmed(plan, ticket, risk, track)
           sample = { ...turn(s, mode, readings(result, s), result.job.job), parallel: plan.parallel }
@@ -265,7 +302,9 @@ export function Pilot({ p, config, critic, lock, link, save }: Props) {
     save(
       history.slice(saved).map((t) => ({
         ...t.entry,
-        setup: explainResult(t),
+        setup: p.conditions?.setup,
+        auxiliary: explainResult(t),
+        capture: { job: t.job, parallel: t.parallel, readings: t.readings },
       })),
       goal,
       done || accepted ? proof.trim() : '',
@@ -329,12 +368,38 @@ export function Pilot({ p, config, critic, lock, link, save }: Props) {
       </label>
     )
   }
+  const missing = !!s && !demo && (!s.range || !s.basis?.trim() || !actualPoint(p, s))
+  function editTarget(at?: number) {
+    if (history.length > saved) archive()
+    amend(at)
+  }
   const sensitive = preview?.preview.rows.some((r) => r.sensitive)
   const scope = s && ['frequency', 'peak_to_peak'].includes(s.quantity)
   return (
     <div className="pilot" aria-busy={!!pending}>
       <div className="pTools">
         <strong>{goal}</strong>
+        {!history.length && resume && (
+          <button
+            className="link"
+            onClick={() => {
+              if (
+                p.mission!.mode !== 'demo' &&
+                !window.confirm('请先确认板卡、工况与上次一致。若已更换器件或供电条件，请开始新一轮。')
+              )
+                return
+              reset()
+              setHistory(resume)
+              setSaved(resume.length)
+              setGoal(p.mission!.goal)
+              source(p.mission!.mode)
+              follow(false)
+              setup(false)
+            }}
+          >
+            接续已保存的 {resume.length} 项
+          </button>
+        )}
         <span>{sources[mode]}</span>
         <Narrator message={scriptFor(s, prev, route.reason, demo)} automatic={voice} paused={!!pending} />
         <button disabled={!!pending} onClick={() => setup(!settings)} aria-expanded={settings}>
@@ -410,7 +475,7 @@ export function Pilot({ p, config, critic, lock, link, save }: Props) {
                 </label>
                 <label className="pCheck">
                   <input type="checkbox" checked={docs} onChange={(e) => include(e.target.checked)} />
-                  包含资料摘录
+                  同网器件与手册摘录
                 </label>
               </>
             ) : (
@@ -441,7 +506,12 @@ export function Pilot({ p, config, critic, lock, link, save }: Props) {
             {steps.map((step, i) => {
               const verdict = history.findLast((h) => h.entry.step.id === step.id)?.entry.verdict
               return (
-                <div key={step.id} className={i === idx ? 'pCurrent' : ''}>
+                <div
+                  key={step.id}
+                  ref={i === idx ? activeItem : null}
+                  aria-current={i === idx ? 'step' : undefined}
+                  className={i === idx ? 'pCurrent' : ''}
+                >
                   <i data-result={verdict} aria-label={verdict || '待测'}>
                     {verdict === '通过' ? <Check size={14} /> : verdict ? '!' : i + 1}
                   </i>
@@ -483,12 +553,15 @@ export function Pilot({ p, config, critic, lock, link, save }: Props) {
                     {prev.entry.verdict} · E{history.length}
                   </strong>
                 </div>
-                {prev.readings.length > 1 && (
+                {prev.readings.length > 1 && prev.entry.mode === 'demo' && (
+                  <small>模拟联动 · {powerEstimate(prev)}</small>
+                )}
+                {prev.readings.length > 1 && prev.entry.mode !== 'demo' && (
                   <small>
                     {prev.parallel ? '并发' : '顺序'} · 返回相差{' '}
                     {Math.max(...prev.readings.map((t) => t.at)) -
                       Math.min(...prev.readings.map((t) => t.at))}{' '}
-                    ms · 非同步
+                    ms · 非同步　{powerEstimate(prev)}
                   </small>
                 )}
                 <div className="pMeters">
@@ -510,12 +583,14 @@ export function Pilot({ p, config, critic, lock, link, save }: Props) {
               <>
                 <Activity size={22} />
                 <b>等待读数</b>
-                <small>{demo ? '示例板 · 不连接实机' : '主读数用于判定，辅助读数用于排查'}</small>
+                <small>
+                  {demo ? '示例板 · 在本轮设置中可模拟 3.3 V 偏低' : '主读数用于判定，辅助读数用于排查'}
+                </small>
               </>
             )}
           </div>
         </div>
-        <div className="pAction">
+        <div className="pAction" ref={actionPanel}>
           <small>
             {s
               ? '步骤 ' + ((idx ?? 0) + 1) + '　/　' + s.group
@@ -556,90 +631,102 @@ export function Pilot({ p, config, critic, lock, link, save }: Props) {
                 <strong>{limits(s)}</strong>
                 {s.basis && <small>{s.basis}</small>}
               </div>
-              {live && (
-                <fieldset disabled={!!pending}>
-                  {!scope && select('meter', '数字万用表')}
-                  {(scope || (s.quantity === 'dc_voltage' && rail(s.point.net))) &&
-                    select('scope', '示波器', !scope)}
-                  {s.quantity === 'dc_voltage' && rail(s.point.net) && select('source', '直流电源', true)}
-                  {s.quantity === 'dc_voltage' && rail(s.point.net) && (rig.scope || rig.source) && (
-                    <label className="pCheck">
-                      <input
-                        type="checkbox"
-                        checked={parallel}
-                        onChange={(e) => {
-                          concurrent(e.target.checked)
-                          reset()
-                        }}
-                      />
-                      跨仪器并发 · 非硬件同步
-                    </label>
-                  )}
-                  {!slots.length && (
-                    <button className="link" onClick={() => link('bench')}>
-                      先添加仪器
-                    </button>
-                  )}
-                  {preview && (
-                    <>
-                      <small>请核对地址、通道和测量命令</small>
-                      {preview.preview.rows.map((r) => (
-                        <div key={r.index}>
-                          <b>
-                            {r.model} · {r.label}
-                          </b>
-                          <small>{r.address}</small>
-                          <code>{r.commands.join(' / ')}</code>
-                        </div>
-                      ))}
-                      {sensitive && (
-                        <label>
-                          输入「已核对」确认仪器设置影响
-                          <input value={risk} onChange={(e) => sign(e.target.value)} />
+              {missing && (
+                <button className="primary" onClick={() => editTarget(idx)} disabled={!!pending}>
+                  补充测点与判据 <ArrowRight size={17} />
+                </button>
+              )}
+              {!missing && (
+                <>
+                  {live && (
+                    <fieldset disabled={!!pending}>
+                      {!scope && select('meter', '数字万用表')}
+                      {(scope || (s.quantity === 'dc_voltage' && rail(s.point.net))) &&
+                        select('scope', '示波器', !scope)}
+                      {s.quantity === 'dc_voltage' && rail(s.point.net) && select('source', '直流电源', true)}
+                      {s.quantity === 'dc_voltage' && rail(s.point.net) && (rig.scope || rig.source) && (
+                        <label className="pCheck">
+                          <input
+                            type="checkbox"
+                            checked={parallel}
+                            onChange={(e) => {
+                              concurrent(e.target.checked)
+                              reset()
+                            }}
+                          />
+                          跨仪器并发 · 非硬件同步
                         </label>
                       )}
-                    </>
+                      {!slots.length && (
+                        <button className="link" onClick={() => link('bench')}>
+                          先添加仪器
+                        </button>
+                      )}
+                      {preview && (
+                        <>
+                          <small>请核对地址、通道和测量命令</small>
+                          {preview.preview.rows.map((r) => (
+                            <div key={r.index}>
+                              <b>
+                                {r.model} · {r.label}
+                              </b>
+                              <small>{r.address}</small>
+                              <code>{r.commands.join(' / ')}</code>
+                            </div>
+                          ))}
+                          {sensitive && (
+                            <label>
+                              输入「已核对」确认仪器设置影响
+                              <input value={risk} onChange={(e) => sign(e.target.value)} />
+                            </label>
+                          )}
+                        </>
+                      )}
+                    </fieldset>
                   )}
-                </fieldset>
-              )}
-              {mode === 'manual' && (
-                <label>
-                  现场读数 · {units(s)}
-                  <input value={input} inputMode="decimal" onChange={(e) => type(e.target.value)} />
-                </label>
-              )}
-              {!demo && (!live || preview) && (
-                <label className="pCheck">
-                  <input type="checkbox" checked={verified} onChange={(e) => mark(e.target.checked)} />
-                  {s.quantity === 'resistance'
-                    ? '已确认断电放电、接线和测量模式'
-                    : '已核对工况、参考端、各仪器接线与量程'}
-                </label>
-              )}
-              <button
-                className="primary"
-                onClick={take}
-                disabled={
-                  !!pending ||
-                  !goal.trim() ||
-                  (!demo && (!live || !!preview) && !verified) ||
-                  (sensitive && risk !== '已核对')
-                }
-              >
-                {pending || (demo ? '模拟测量' : !live ? '记录读数' : preview ? '确认并采集' : '预览联动')}
-                <ArrowRight size={17} />
-              </button>
-              {job?.status === 'running' && (
-                <small>已返回 {job.events.filter((e) => e.event === 'complete').length} 项</small>
-              )}
-              {job?.status === 'running' && (
-                <button
-                  className="link"
-                  onClick={() => api('bench', { action: 'stop', job: job.job }).catch((e) => warn(reason(e)))}
-                >
-                  <Pause size={15} />
-                  请求停止 · 不切断输出
-                </button>
+                  {mode === 'manual' && (
+                    <label>
+                      现场读数 · {units(s)}
+                      <input value={input} inputMode="decimal" onChange={(e) => type(e.target.value)} />
+                    </label>
+                  )}
+                  {!demo && (!live || preview) && (
+                    <label className="pCheck">
+                      <input type="checkbox" checked={verified} onChange={(e) => mark(e.target.checked)} />
+                      {s.quantity === 'resistance'
+                        ? '已确认断电放电、接线和测量模式'
+                        : '已核对工况、参考端、各仪器接线与量程'}
+                    </label>
+                  )}
+                  <button
+                    className="primary"
+                    onClick={take}
+                    disabled={
+                      !!pending ||
+                      !goal.trim() ||
+                      (!demo && (!live || !!preview) && !verified) ||
+                      (sensitive && risk !== '已核对')
+                    }
+                  >
+                    {pending ||
+                      (demo ? '模拟测量' : !live ? '记录读数' : preview ? '确认并采集' : '预览联动')}
+                    <ArrowRight size={17} />
+                  </button>
+                  {job?.status === 'running' && (
+                    <small>已返回 {job.events.filter((e) => e.event === 'complete').length} 项</small>
+                  )}
+                  {job?.status === 'running' && (
+                    <button
+                      className="link"
+                      onClick={() =>
+                        api('bench', { action: 'stop', job: job.job }).catch((e) => warn(reason(e)))
+                      }
+                    >
+                      <Pause size={15} />
+                      请求停止 · 不切断输出
+                    </button>
+                  )}
+                </>
               )}
             </>
           ) : route.state === 'verify' ? (
@@ -654,7 +741,7 @@ export function Pilot({ p, config, critic, lock, link, save }: Props) {
                 />
               </label>
               {accepted ? (
-                <button className="primary" onClick={() => link('report')}>
+                <button className="primary" disabled={!!pending} onClick={() => link('report')}>
                   查看报告
                 </button>
               ) : (
@@ -684,12 +771,32 @@ export function Pilot({ p, config, critic, lock, link, save }: Props) {
                 </button>
               )}
               <p>{prev?.entry.step.troubleshoot}</p>
-              <button disabled={!!pending} className="link" onClick={() => link('edit')}>
-                检查测试项
+              <button
+                disabled={!!pending}
+                className="link"
+                onClick={() =>
+                  demo
+                    ? link('coach')
+                    : editTarget(
+                        prev
+                          ? steps.findIndex((item) => item.id === prev.entry.step.id)
+                          : steps.length
+                            ? 0
+                            : undefined
+                      )
+                }
+              >
+                {demo ? '查看工程分析' : steps.length ? '检查测试项' : '添加测点'}
               </button>
             </>
           )}
           {notice && <p role="alert">{notice}</p>}
+          {focus && (
+            <details className="pContext" key={focus.id}>
+              <summary>查看电路依据 · {focus.point.net}</summary>
+              <NetDetails project={p} step={focus} />
+            </details>
+          )}
           <div className="pOpinion">
             <div className="pBetween">
               <b>
@@ -792,6 +899,25 @@ export function Pilot({ p, config, critic, lock, link, save }: Props) {
           </div>
         </div>
       </div>
+    </div>
+  )
+}
+function NetDetails({ project, step }: { project: Project; step: Step }) {
+  const [view, reveal] = useState(false)
+  const facts = view ? netDetails(project, step) : []
+  return (
+    <div>
+      {step.next && <p>前置检查 · {step.next}</p>}
+      {step.basis && <p>判据 · {step.basis}</p>}
+      {!view ? (
+        <button className="link" onClick={() => reveal(true)}>
+          查找同网器件与手册
+        </button>
+      ) : facts.length ? (
+        facts.map((text, i) => <p key={i}>{text}</p>)
+      ) : (
+        <small>没有匹配的条目</small>
+      )}
     </div>
   )
 }

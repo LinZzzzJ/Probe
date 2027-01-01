@@ -1,3 +1,4 @@
+import { workbook } from './workbook'
 import { useState, useEffect, useRef, type ReactNode } from 'react'
 import {
   X,
@@ -885,6 +886,9 @@ export function Report({ session, go }: { session: Project; go: (i: number) => v
                 {r.step.point.ref} · {sources[r.mode]} · {r.device} ·{' '}
                 {new Date(r.when).toLocaleString('zh-CN', { hour12: false })}
               </small>
+              {r.auxiliary && (
+                <small style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{r.auxiliary}</small>
+              )}
               {r.setup && <small style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{r.setup}</small>}
             </div>
             <strong>
@@ -899,6 +903,24 @@ export function Report({ session, go }: { session: Project; go: (i: number) => v
       <footer>
         <button disabled={!h.length} className="secondary" onClick={() => window.print()}>
           打印 / PDF
+        </button>
+        <button
+          className="secondary"
+          disabled={!h.length}
+          onClick={() => {
+            const link = document.createElement('a')
+            const url = URL.createObjectURL(
+              new Blob([new Uint8Array(workbook(session, h, active))], {
+                type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+              })
+            )
+            link.href = url
+            link.download = board.name + '-调试报告.xlsx'
+            link.click()
+            setTimeout(() => URL.revokeObjectURL(url), 20000)
+          }}
+        >
+          Excel
         </button>
         <button
           disabled={!h.length}

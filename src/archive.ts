@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import type { Project } from './storage'
-import { judge } from './model'
+import { judge, units } from './model'
 import { analyze } from './signal'
 
 // Wire format 1. Payload length and attachments are validated before any rendering or persistence.
@@ -63,10 +63,37 @@ const entry = z
     value: num,
     device: text,
     setup: text.optional(),
+    auxiliary: text.optional(),
+    capture: z
+      .object({
+        job: text.optional(),
+        parallel: z.boolean().optional(),
+        readings: z
+          .array(
+            z.object({
+              model: text,
+              channel: z.int().positive().optional(),
+              label: text,
+              unit: text,
+              value: num,
+              at: z.int().min(0).max(8640000000000000),
+            })
+          )
+          .min(1)
+          .max(4),
+      })
+      .optional(),
     instrumentId: text.optional(),
     verdict: z.enum(['异常', '通过', '待确认']),
   })
-  .refine((r) => judge(r.step, r.value) === r.verdict)
+  .refine(
+    (r) =>
+      judge(r.step, r.value) === r.verdict &&
+      (!r.capture ||
+        (r.capture.readings[0].value === r.value &&
+          r.capture.readings[0].unit === units(r.step) &&
+          r.capture.readings[0].at === Date.parse(r.when)))
+  )
 const conditions = z.object({ revision: text, setup: text, serial: text })
 const study = z.object({
   summary: text,
@@ -101,6 +128,7 @@ const contents = z.object({
   history: z.array(entry).max(100000),
   mission: z
     .object({
+      guided: z.boolean().optional(),
       goal: text,
       mode,
       start: z.int().nonnegative(),

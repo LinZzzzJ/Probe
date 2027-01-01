@@ -54,6 +54,8 @@ export type Step = {
   troubleshoot?: string
 }
 export type RecordEntry = {
+  capture?: { job?: string; parallel?: boolean; readings: import('./pilot').Reading[] }
+  auxiliary?: string
   setup?: string
   instrumentId?: string
   step: Step
@@ -420,7 +422,7 @@ export function csv(session: Session, mission?: Pick<import('./mission').Mission
       sources[r.mode],
       r.device,
       r.step.basis || '',
-      r.setup || '',
+      [r.setup, r.auxiliary].filter(Boolean).join(' · '),
       ...(mission ? [mission.goal, mission.proof || '待验证'] : []),
     ]),
   ]

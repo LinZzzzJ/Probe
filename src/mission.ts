@@ -4,6 +4,7 @@ import { routed, collect, type Evidence } from './reasoning'
 import { functionOf } from './atlas'
 import { stepTitle } from './labels'
 export type Mission = {
+  guided?: boolean
   goal: string
   mode: Mode
   start: number

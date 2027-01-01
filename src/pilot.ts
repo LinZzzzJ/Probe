@@ -95,7 +95,7 @@ export function paths(p: Project, goal: string, turns: Turn[]): Route {
   }
 }
 export function actualPoint(p: Project, s: Step) {
-  if (!s.ground || s.ground.net === s.point.net) return false
+  if (!s.ground || s.ground.net === s.point.net || !s.point.net || !s.ground.net) return false
   const points = allPoints(p.board)
   return points.some((x) => samePoint(x, s.point)) && points.some((x) => samePoint(x, s.ground!))
 }
@@ -105,6 +105,8 @@ export function pilotPlan(s: Step, slots: Slot[], drivers: Driver[], rig: Rig): 
     const slot = slots.find((t) => t.id === id),
       d = drivers.find((t) => t.model === slot?.model)
     const op = d?.ops.find((o) => o.mode === 'query' && (primary ? sameMeasurement(o, d, s) : o.key === key))
+    if (id && r.slots.some((v) => v.id === id) && key !== 'measure_current')
+      throw Error('请为每个角色指定独立的仪器。')
     if (!slot || !slot.address || !d || d.kind !== kind || !op)
       throw Error('请在仪器中心配置支持此项测量的' + kind + '及地址。')
     if (!Number.isInteger(channel) || channel < 1 || channel > d.channels)
@@ -133,10 +135,25 @@ export function readings(b: Latest, step: Step): Reading[] {
   )
     throw Error('采集未完整成功，请先核对现场状态。')
   return b.rows.map((r, i) => {
-    const t = b.job.events.find((e) => e.index === i && e.event === 'complete')
+    const events = b.job.events.filter((e) => e.index === i && e.event === 'complete')
+    const t = events[0]
     const op = b.plan.steps[i]
     if (
       !t ||
+      events.length !== 1 ||
+      r.index !== i ||
+      !Number.isSafeInteger(t.at) ||
+      (i > 0 && r.unit !== (op.op === 'measure_current' ? 'A' : 'V')) ||
+      (!i &&
+        op.op !==
+          (
+            {
+              dc_voltage: 'measure_voltage',
+              resistance: 'measure_resistance',
+              peak_to_peak: 'measure_vpp',
+              frequency: 'measure_frequency',
+            } as const
+          )[step.quantity]) ||
       t.status !== 'done' ||
       typeof t.value !== 'number' ||
       !Number.isFinite(t.value) ||
@@ -149,7 +166,14 @@ export function readings(b: Latest, step: Step): Reading[] {
       throw Error('读数与当前测点、通道或单位不匹配。')
     return {
       model: r.model,
-      label: r.label,
+      label:
+        i && op.op === 'measure_voltage'
+          ? '电源端电压'
+          : i && op.op === 'measure_current'
+            ? '输出电流'
+            : i && op.op === 'measure_vpp'
+              ? '同点峰峰值'
+              : r.label,
       channel: typeof r.params.channel === 'number' ? r.params.channel : undefined,
       unit: r.unit,
       value: t.value,
@@ -254,24 +278,31 @@ export function packet(p: Project, goal: string, history: Turn[], route: Route, 
       .join(' · ')
       .slice(0, 980),
   }))
-  const links = (p.links || []).slice(0, 12).map((l, i) => ({
-    id: 'E' + (5000 + i),
-    text: ('已确认依赖 ' + l.from + ' → ' + l.ref + ' → ' + l.to).slice(0, 600),
-  }))
-  const extra = docs
-    ? collect(
-        p,
-        [goal, history.at(-1)?.entry.step.point.net, history.at(-1)?.entry.step.point.ref].join(' '),
-        history.at(-1)?.entry.mode || p.mode
-      )
-        .filter((e) => ['资料摘录', '器件'].includes(e.group))
-        .slice(0, 10)
-        .map((e, i) => ({ id: 'E' + (6000 + i), text: e.group + ' · ' + e.text }))
-    : []
+  const last = history.at(-1),
+    measured = last?.entry.step
+  const links = (p.links || [])
+    .filter(
+      (l) =>
+        l.from === measured?.point.net ||
+        l.to === measured?.point.net ||
+        route.allowed.some((i) => [l.from, l.to].includes(steps[i].point.net))
+    )
+    .slice(0, 12)
+    .map((l, i) => ({
+      id: 'E' + (5000 + i),
+      text: ('已确认依赖 ' + l.from + ' → ' + l.ref + ' → ' + l.to).slice(0, 600),
+    }))
+  const extra =
+    docs && measured
+      ? netDetails(p, measured, goal).map((e, i) => ({ id: 'E' + (6000 + i), text: e.slice(0, 940) }))
+      : []
   const evidence = [
     ...candidates,
     ...recent,
     ...links,
+    ...(last && powerEstimate(last)
+      ? [{ id: 'E9901', text: '由 E' + history.length + ' 推算 ' + powerEstimate(last) }]
+      : []),
     ...extra,
     { id: 'E9999', text: '本地流程 ' + route.state + ' · ' + route.reason },
   ]
@@ -291,7 +322,7 @@ export function proposal(study: Study, history: Turn[], route: Route) {
   if (!route.allowed.includes(i) || route.state !== 'ready') throw Error('建议违反前置条件，已拦截。')
   return i
 }
-import { collect } from './reasoning'
+import { passages } from './library'
 export function choices(p: Project, route: Route, turns: Turn[]) {
   const prev = turns.at(-1)?.entry
   if (
@@ -329,5 +360,96 @@ export function explainResult(t: Turn) {
     ]
       .filter(Boolean)
       .join(' / ') || undefined
+  )
+}
+
+export function savedRound(p: Project) {
+  const m = p.mission
+  if (
+    !m?.guided ||
+    m.proof ||
+    m.start < 0 ||
+    m.end !== p.history.length ||
+    !!p.board.demo !== (m.mode === 'demo')
+  )
+    return
+  const rows = p.history.slice(m.start),
+    steps = routed(p)
+  if (!rows.length || steps.length !== m.order.length || steps.some((s, i) => m.order[i] !== s.id)) return
+  const result: Turn[] = []
+  for (const entry of rows) {
+    const at = steps.findIndex((s) => s.id === entry.step.id)
+    const current = steps[at]
+    if (
+      !current ||
+      !entry.capture ||
+      entry.mode !== m.mode ||
+      !samePoint(current.point, entry.step.point) ||
+      !current.ground ||
+      !entry.step.ground ||
+      !samePoint(current.ground, entry.step.ground) ||
+      entry.setup !== p.conditions?.setup ||
+      current.quantity !== entry.step.quantity ||
+      current.next !== entry.step.next ||
+      current.basis !== entry.step.basis ||
+      current.range?.[0] !== entry.step.range?.[0] ||
+      current.range?.[1] !== entry.step.range?.[1] ||
+      judge(current, entry.value) !== entry.verdict
+    )
+      return
+    result.push({ entry, ...entry.capture })
+  }
+  return result
+}
+
+export function netDetails(p: Project, s: Step, goal = '') {
+  const net = s.point.net
+  const bom = new Map(p.bom?.map((x) => [x.ref, x.model]))
+  const pages = new Map(p.board.schematic.refs.map((x) => [x.ref, x.sheet]))
+  const parts = p.board.components
+    .filter((c) => c.pads.some((a) => a.net === net))
+    .sort((a, b) => Number(/^U/.test(b.ref)) - Number(/^U/.test(a.ref)))
+    .slice(0, 8)
+  const wires = parts.map((c) =>
+    [
+      '同网',
+      c.ref,
+      bom.get(c.ref) || c.value,
+      c.module,
+      pages.get(c.ref),
+      c.pads
+        .filter((a) => a.net === net)
+        .slice(0, 8)
+        .map((a) => '引脚 ' + a.number)
+        .join('、'),
+    ]
+      .filter(Boolean)
+      .join(' · ')
+  )
+  const terms = [net, s.point.ref, ...parts.slice(0, 4).map((c) => bom.get(c.ref) || c.value), goal].join(' ')
+  const extracts = passages(p.docs || [], terms, 4).map((x) =>
+    ['资料摘录', x.name, '第 ' + x.page + ' 页', x.text].join(' · ')
+  )
+  return [...wires, ...extracts]
+}
+export function powerEstimate(t: Turn) {
+  const [, v, i] = t.readings
+  if (
+    !v ||
+    !i ||
+    v.label !== '电源端电压' ||
+    i.label !== '输出电流' ||
+    v.model !== i.model ||
+    v.channel !== i.channel ||
+    v.unit !== 'V' ||
+    i.unit !== 'A' ||
+    !Number.isFinite(v.value * i.value)
+  )
+    return ''
+  return (
+    '电源通道约 ' +
+    Number((v.value * i.value).toPrecision(4)) +
+    ' W' +
+    (t.entry.mode === 'demo' ? '' : ' · 两次回读相差 ' + Math.abs(i.at - v.at) + ' ms')
   )
 }
