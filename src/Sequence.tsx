@@ -53,6 +53,7 @@ export function Sequence({
       <div className="segment full">
         {['测试序列', '批量判定'].map((s, i) => (
           <button
+            aria-pressed={tab === i}
             className={tab === i ? 'chosen' : ''}
             key={i}
             onClick={() => {

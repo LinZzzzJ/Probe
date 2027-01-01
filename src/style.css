@@ -1861,3 +1861,68 @@ summary {
     outline-offset: -2px;
   }
 }
+
+@media screen {
+  .body .pills button {
+    min-height: 32px;
+    border-radius: 18px;
+    padding-inline: 12px;
+  }
+  .body .pills button.chosen {
+    background: var(--action);
+    color: white;
+  }
+  .body .summary {
+    padding-inline: 4px;
+    font-variant-numeric: tabular-nums;
+  }
+  .summary > div {
+    flex: 1;
+  }
+  .summary > div + div {
+    border-left: 1px solid var(--stroke);
+  }
+  .summary [data-verdict='通过'] b {
+    color: var(--green);
+  }
+  .summary [data-verdict='异常'] b {
+    color: var(--danger);
+  }
+  .summary [data-verdict='待确认'] b {
+    color: var(--warn);
+  }
+  .summary + .rows .row strong {
+    font-variant-numeric: tabular-nums;
+  }
+  .summary + .rows .row > span {
+    flex: none;
+  }
+  .body .segment.full {
+    height: auto;
+    flex-wrap: wrap;
+  }
+  .body .segment.full button {
+    min-height: 32px;
+    height: auto;
+    white-space: normal;
+  }
+}
+@media screen and (max-width: 465px) {
+  .summary ~ footer {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .summary ~ footer .primary {
+    grid-column: 1/-1;
+  }
+  .summary + .rows .row {
+    flex-wrap: wrap;
+  }
+  .summary + .rows .grow {
+    flex-basis: 100%;
+  }
+  .summary + .rows .row strong {
+    max-width: none;
+  }
+}

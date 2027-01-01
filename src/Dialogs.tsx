@@ -865,7 +865,7 @@ export function Report({ session, go }: { session: Project; go: (i: number) => v
       </p>
       <div className="summary">
         {['通过', '异常', '待确认', '未测'].map((label) => (
-          <div key={label}>
+          <div key={label} data-verdict={label}>
             <b>{results.filter((r) => (r?.verdict || '未测') === label).length}</b>
             {label}
           </div>

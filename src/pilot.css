@@ -108,6 +108,7 @@ dialog:has(.pilot) .body {
   padding: 23px;
 }
 .pNav {
+  background: var(--light);
   padding: 24px 14px 19px;
 }
 .pNav > .pBetween,
@@ -125,8 +126,8 @@ dialog:has(.pilot) .body {
   border-radius: 11px;
 }
 .pList .pCurrent {
-  background: var(--pale);
-  color: var(--blue);
+  background: var(--action);
+  color: white;
   font-weight: 600;
 }
 .pList i {
@@ -136,11 +137,11 @@ dialog:has(.pilot) .body {
   min-width: 21px;
   height: 21px;
   border-radius: 50%;
-  background: var(--light);
+  background: var(--surface);
 }
 .pilot .pList .pCurrent i {
-  background: var(--blue);
-  color: var(--surface);
+  background: #ffffff30;
+  color: white;
 }
 .pilot [data-result='通过'] {
   color: var(--green);
@@ -179,8 +180,10 @@ dialog:has(.pilot) .body {
   min-width: 32px;
   height: 32px;
   padding: 0 7px;
-  background: var(--surface);
-  box-shadow: var(--shade);
+  border-radius: 18px;
+  background: var(--glass);
+  backdrop-filter: var(--material);
+  box-shadow: var(--rim), var(--shade);
 }
 .pMapStage {
   container-type: size;
@@ -283,7 +286,7 @@ dialog:has(.pilot) .body {
   height: 10px;
   flex: none;
   border-radius: 50%;
-  background: #dc4040;
+  background: var(--positive);
 }
 .pPins > div + div i {
   background: var(--negative);
@@ -296,7 +299,8 @@ dialog:has(.pilot) .body {
 }
 .pSpec {
   gap: 4px;
-  background: var(--pale);
+  border: 1px solid var(--line);
+  background: var(--surface);
 }
 .pSpec strong {
   color: var(--blue);
@@ -304,11 +308,13 @@ dialog:has(.pilot) .body {
 }
 .pAction .primary {
   width: 100%;
+  border-radius: 24px;
   min-height: 44px;
   flex: none;
 }
 .pOpinion {
   margin-top: auto;
+  background: var(--pale);
 }
 .pOpinion > small,
 .pOpinion p {
@@ -370,7 +376,8 @@ dialog:has(.pilot) .body {
     order: 1;
   }
   .pilotBoard {
-    min-height: 290px;
+    flex: none;
+    height: clamp(320px, 58vw, 420px);
   }
   .pTools {
     padding: 5px 14px 12px;
@@ -429,10 +436,7 @@ dialog:has(.pilot) .body {
 .pResults:has([data-result='异常']) .pMeters > div:first-child b {
   color: var(--danger);
 }
-.pList .pCurrent i[data-result] {
-  color: white;
-  background: var(--blue);
-}
+
 .pilot .pTools > strong {
   max-width: 35%;
   overflow: hidden;

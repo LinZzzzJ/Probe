@@ -132,3 +132,53 @@ dialog .body .studyResult .studyHeadline {
     order: 2;
   }
 }
+
+.sequenceView .rows .flowBar {
+  flex-wrap: nowrap;
+  gap: 2px;
+  border-bottom: 1px solid var(--line);
+}
+.sequenceView .rows .row {
+  border: 0;
+}
+.sequenceView .rows .row b {
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--light);
+  font-variant-numeric: tabular-nums;
+}
+.sequenceView .rows button[title] {
+  width: 30px;
+  height: 30px;
+  color: var(--muted);
+}
+.sequenceView .rows button[title]:hover:not(:disabled) {
+  background: var(--light);
+}
+.sequenceView .rows button:last-child:hover:not(:disabled) {
+  color: var(--danger);
+}
+@media (max-width: 580px) {
+  .sequenceView .rows .row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 4px 6px;
+    padding: 10px 0;
+  }
+  .sequenceView .rows .row b {
+    grid-row: span 2;
+  }
+  .sequenceView .rows .row :is(small, span) {
+    max-width: none;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .sequenceView .seqTools {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+}

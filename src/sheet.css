@@ -12,8 +12,10 @@ dialog:has(.sheetView) {
 .drawing {
   max-height: 43dvh;
   overflow: auto;
-  background: var(--light);
-  border-radius: 14px;
+  background:
+    radial-gradient(var(--grid) 1px, transparent 1px) 0 0 / 20px 20px,
+    var(--light);
+  border-radius: var(--radius-panel);
   border: 1px solid var(--line);
 }
 .drawing svg {

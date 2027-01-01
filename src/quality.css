@@ -23,11 +23,13 @@
   min-width: 455px;
 }
 .compareList > div {
+  position: sticky;
+  top: 0;
   background: var(--light);
 }
 .compareList small {
   display: block;
-  font-size: 11px;
+  font-size: 12px;
   margin-top: 5px;
 }
 .sheetView details label,

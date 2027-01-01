@@ -57,22 +57,24 @@ dialog:has(.station) .body {
 .stationTabs {
   gap: 3px;
   background: var(--light);
-  border-radius: 12px;
+  border-radius: 22px;
   padding: 3px;
   max-width: 100%;
   overflow: auto;
 }
 .stationTabs button {
-  padding: 7px 13px;
-  border-radius: 9px;
+  padding: 8px 13px;
+  border-radius: 20px;
   white-space: nowrap;
   color: var(--muted);
   font-size: 13px;
 }
 .stationTabs button.active {
-  background: var(--surface);
-  box-shadow: 0 1px 5px #13263720;
-  color: var(--ink);
+  background: var(--float);
+  box-shadow:
+    var(--rim),
+    0 1px 5px #13263720;
+  color: var(--blue);
   font-weight: 600;
 }
 .stationTabs b {
@@ -188,7 +190,7 @@ dialog:has(.station) .body {
 }
 .instrumentHero {
   gap: 20px;
-  background: linear-gradient(110deg, var(--light), var(--pale));
+  background: var(--light);
   border-radius: 18px;
   padding: 14px 22px;
 }
@@ -337,8 +339,14 @@ dialog:has(.station) .body {
   .slotFields label {
     min-width: 120px;
   }
+  .stationTabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    border-radius: var(--radius-panel);
+  }
   .stationTabs button {
-    padding: 7px 9px;
+    padding: 7px 4px;
   }
 }
 .station fieldset {
@@ -706,6 +714,7 @@ dialog:has(.station) .body {
 .rackHome {
   display: flex;
   flex-direction: column;
+  background: var(--light);
   gap: 20px;
   height: min(660px, calc(92dvh - 126px));
   min-height: 370px;
@@ -721,7 +730,8 @@ dialog:has(.station) .body {
   flex-wrap: wrap;
   padding: 23px 26px;
   border-radius: 20px;
-  background: linear-gradient(120deg, var(--pale), var(--light));
+  background: var(--surface);
+  box-shadow: 0 1px 4px #1825380a;
 }
 .rackIntro h2 {
   font-size: 28px;
@@ -745,6 +755,7 @@ dialog:has(.station) .body {
 }
 .homeActions .primary {
   height: 41px;
+  border-radius: 22px;
 }
 .rackHome h3 {
   font-size: 16px;
@@ -761,7 +772,8 @@ dialog:has(.station) .body {
   flex-direction: column;
   border: var(--border);
   background: var(--surface);
-  border-radius: 17px;
+  border-radius: var(--radius-panel);
+  box-shadow: 0 2px 6px #18253808;
   padding: 16px 19px;
   text-align: left;
   align-items: stretch;
