@@ -189,6 +189,7 @@ export function Specs({
                       ...p,
                       steps,
                       current: idx,
+                      mission: undefined,
                       pending: undefined,
                       sequence: p.sequence?.map((x) => (x === s.id ? id : x)),
                     })

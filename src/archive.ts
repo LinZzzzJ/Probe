@@ -99,6 +99,17 @@ const contents = z.object({
   current: z.int().nonnegative(),
   mode,
   history: z.array(entry).max(100000),
+  mission: z
+    .object({
+      goal: text,
+      mode,
+      start: z.int().nonnegative(),
+      order: z.array(text).max(5000),
+      active: z.boolean().transform(() => false),
+      proof: text.optional(),
+      reason: text.optional(),
+    })
+    .optional(),
   sequence: z.array(text).max(5000).optional(),
   conditions: conditions.optional(),
   reference: z.object({ conditions, when: text, rows: z.array(entry) }).optional(),

@@ -8,6 +8,7 @@ export type Destination =
       kind: 'command'
       panel:
         | 'home'
+        | 'coach'
         | 'specs'
         | 'atlas'
         | 'usage'
@@ -49,6 +50,7 @@ export function buildIndex(board: Board, steps: Step[], pins: Point[]) {
     )
   )
   const actions: Match[] = [
+    item('AI 工程师', '输入目标，逐步调试', { kind: 'command', panel: 'coach' }, '新手 带我调试 向导 排查'),
     item(
       '手册参数',
       '核验原文和设计判据',

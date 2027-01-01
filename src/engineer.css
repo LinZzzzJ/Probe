@@ -1,3 +1,76 @@
+dialog:has(.tutor) {
+  width: min(890px, 96vw);
+}
+.tutorLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  gap: 26px;
+  align-items: start;
+}
+.tutorLayout .stack {
+  gap: 12px;
+}
+.tutor progress {
+  width: 100%;
+  height: 6px;
+  accent-color: var(--blue);
+}
+.tutor .rows {
+  max-height: 200px;
+}
+.tutor .row.now {
+  color: var(--blue);
+  background: var(--pale);
+}
+.tutor .row {
+  padding: 9px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.tutorCard {
+  border-radius: 16px;
+  background: linear-gradient(140deg, var(--pale), var(--light));
+  padding: 18px;
+  display: grid;
+  gap: 9px;
+  overflow-wrap: anywhere;
+}
+.tutorCard > small:first-child {
+  color: var(--blue);
+  font-weight: 600;
+}
+.taskStrip {
+  display: grid;
+  width: 100%;
+  text-align: left;
+  justify-content: stretch;
+  gap: 4px;
+  margin: 2px 0 16px;
+  padding: 12px;
+  background: var(--pale);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.taskStrip b {
+  color: var(--blue);
+  font-size: 12px;
+}
+.taskStrip span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.taskStrip small {
+  white-space: normal;
+}
+@media (max-width: 710px) {
+  .tutorLayout {
+    grid-template-columns: 1fr;
+  }
+  .tutor .rows {
+    max-height: 100px;
+  }
+}
 dialog:has(.atlas) {
   width: min(960px, 96vw);
 }

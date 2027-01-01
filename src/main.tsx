@@ -89,8 +89,11 @@ import { Sparkles } from 'lucide-react'
 import { Atlas } from './Atlas'
 import type { Topic } from './reasoning'
 import { Specs } from './Specs'
+import { Coach, TaskStrip } from './Coach'
+import { decide, pause } from './mission'
 type Panel =
   | 'home'
+  | 'coach'
   | 'specs'
   | 'atlas'
   | 'usage'
@@ -120,6 +123,7 @@ type Panel =
 const titles: Record<Panel, string> = {
   search: '快速查找',
   home: '工程首页',
+  coach: 'AI 工程师',
   specs: '手册参数',
   atlas: '电路图谱',
   usage: 'AI 用量',
@@ -147,6 +151,7 @@ const titles: Record<Panel, string> = {
   reset: '开始新一轮测试',
 }
 const englishTitles: Record<Panel, string> = {
+  coach: 'AI engineer',
   specs: 'Datasheet',
   atlas: 'Circuit graph',
   usage: 'AI usage',
@@ -498,7 +503,7 @@ function Workbench({
       notify('')
       if (i !== current) {
         clear()
-        store({ ...p, pending: undefined, current: i })
+        store({ ...p, mission: pause(p.mission), pending: undefined, current: i })
       }
       locate(undefined)
       toggleLeft(false)
@@ -533,7 +538,7 @@ function Workbench({
     expand(false)
     const mode = next.mode === 'demo' && next.board.demo ? 'demo' : 'manual'
     setDevice({ ...device, mode, fault: false })
-    store({ ...next, mode, pending: undefined })
+    store({ ...next, mode, mission: pause(next.mission), pending: undefined })
     setPanel(next.board.demo ? undefined : 'explore')
   }
   function applyDevice(d: DeviceConfig) {
@@ -549,6 +554,7 @@ function Workbench({
     const i = d.mode === 'demo' && d.fault ? steps.findIndex((t) => t.point.net === '3V3') : -1
     store({
       ...p,
+      mission: d.mode === device.mode && i < 0 ? p.mission : pause(p.mission),
       pending: d.mode === device.mode && i < 0 ? p.pending : undefined,
       mode: d.mode,
       current: i >= 0 ? i : current,
@@ -570,6 +576,22 @@ function Workbench({
       { ...entry, step: routing[current] },
       review
     )
+    if (p.mission?.active && p.mission.mode === device.mode) {
+      const next = { ...p, history: entries }
+      const d = decide(next, p.mission)
+      store({
+        ...next,
+        current: d.index,
+        mission: { ...p.mission, active: d.state === 'ready', reason: d.reason, proof: undefined },
+      })
+      clear()
+      locate(undefined)
+      expand(false)
+      foldGuide(false)
+      if (d.state !== 'ready') open('coach')
+      else notify(d.reason)
+      return
+    }
     const run = advance(p.pending, entry, steps)
     if (run && entry.verdict !== '异常') {
       store({ ...p, pending: run.next, current: run.index, history: entries })
@@ -712,7 +734,7 @@ function Workbench({
         start={(next) => {
           clear()
           locate(undefined)
-          store({ ...next, pending: undefined })
+          store({ ...next, mission: undefined, pending: undefined })
           foldGuide(false)
           expand(false)
           close()
@@ -735,7 +757,13 @@ function Workbench({
           locate(undefined)
           foldGuide(false)
           expand(false)
-          store({ ...p, sequence: queue, pending: queue, current: steps.findIndex((t) => t.id === queue[0]) })
+          store({
+            ...p,
+            mission: pause(p.mission),
+            sequence: queue,
+            pending: queue,
+            current: steps.findIndex((t) => t.id === queue[0]),
+          })
           close()
         }}
         seed={(rows) => {
@@ -752,6 +780,7 @@ function Workbench({
             mode,
             current: 0,
             history: rows,
+            mission: undefined,
             pending: undefined,
             conditions: undefined,
             reference: undefined,
@@ -787,6 +816,25 @@ function Workbench({
           store(next)
           close()
           notify('已修订判据，请重新测量')
+        }}
+      />
+    ),
+    coach: () => (
+      <Coach
+        p={p}
+        mode={device.mode}
+        config={config}
+        open={open}
+        locked={wait}
+        update={store}
+        start={(mission, current) => {
+          store({ ...p, mode: device.mode, mission, pending: undefined, current })
+          guide(true)
+          foldGuide(false)
+          locate(undefined)
+          expand(false)
+          clear()
+          close()
         }}
       />
     ),
@@ -890,6 +938,12 @@ function Workbench({
     ),
     ai: () => (
       <>
+        {p.mission && (
+          <div className="statPanel">
+            <b>{p.mission.goal}</b>
+            <p>{p.mission.proof ? '功能已确认 · ' + p.mission.proof : '尚未确认功能'}</p>
+          </div>
+        )}
         <button className="link" onClick={() => open('research')}>
           工程分析与测试规划 →
         </button>
@@ -1016,6 +1070,7 @@ function Workbench({
               id: crypto.randomUUID(),
               current: 0,
               history: [],
+              mission: undefined,
               pending: undefined,
               trace: undefined,
               investigations: [],
@@ -1075,6 +1130,7 @@ function Workbench({
           store({
             ...p,
             steps: copy,
+            mission: pause(p.mission),
             current: index,
             sequence: p.sequence?.map((id) => (id === step?.id ? copy[index].id : id)),
             pending: undefined,
@@ -1290,7 +1346,7 @@ function Workbench({
             <>
               <div className="guide">
                 <div className="engineerLine">
-                  <button onClick={() => open('research')}>
+                  <button onClick={() => open('coach')}>
                     <Sparkles size={14} />
                     AI 工程师
                   </button>
@@ -1298,6 +1354,7 @@ function Workbench({
                     用量 ↗
                   </button>
                 </div>
+                <TaskStrip p={p} show={() => open('coach')} />
                 <div className="stepNum between">
                   <h1>{stepTitle(s)}</h1>
                   <button
@@ -1545,7 +1602,7 @@ export async function boot(stage: (message: string) => void) {
     })
     root.render(
       <Workbench
-        initial={{ ...p, pending: undefined }}
+        initial={{ ...p, mission: pause(p.mission), pending: undefined }}
         initialShell={shell}
         warning={warning}
         onReady={ready}
