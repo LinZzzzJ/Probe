@@ -14,3 +14,5 @@ releases/
 *.pem
 *.lnk
 *.probe
+.conda/
+/Probe-*-windows-x64.zip
