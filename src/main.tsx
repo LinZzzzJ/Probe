@@ -23,6 +23,7 @@ import {
   Target,
   PenLine,
   Search,
+  Home,
 } from 'lucide-react'
 import type { Group } from 'three'
 import {
@@ -70,8 +71,11 @@ import { save, project, recent, centered, type Project, type Alignment } from '.
 import { loadMechanical } from './mechanical'
 import { dispose } from './renderer'
 import './style.css'
+import { Hub, Preferences, useSizing, readPreference, type StudioProps } from './Studio'
 
 type Panel =
+  | 'home'
+  | 'preferences'
   | 'search'
   | 'projects'
   | 'device'
@@ -88,6 +92,8 @@ type Panel =
   | 'reset'
 const titles: Record<Panel, string> = {
   search: '快速查找',
+  home: '工程首页',
+  preferences: '设置',
   projects: '工程管理',
   device: '仪器设置',
   settings: '模型设置',
@@ -130,8 +136,10 @@ const Sidebar = memo(function Sidebar({
   p,
   open,
   go,
+  grip,
 }: {
   p: Project
+  grip: ReactNode
   open: (x: Panel) => void
   go: (i: number) => void
 }) {
@@ -145,6 +153,7 @@ const Sidebar = memo(function Sidebar({
   }, [p.current, p.id])
   return (
     <aside className="left">
+      {grip}
       <div className="progress">
         <div className="between">
           <h2>
@@ -237,7 +246,9 @@ function Workbench({
   // Workspace draws its first frame in a layout effect before this effect runs.
   useEffect(onReady, [onReady])
   const [p, store] = useState(initial),
-    [panel, setPanel] = useState<Panel>(),
+    [panel, setPanel] = useState<Panel | undefined>(() =>
+      readPreference('start') === 'home' ? 'home' : undefined
+    ),
     [device, setDevice] = useState<DeviceConfig>({
       mode: initial.mode === 'demo' ? 'demo' : 'manual',
       model: 'DM3068',
@@ -263,6 +274,8 @@ function Workbench({
     [hardware, reading] = useState<number>(),
     [recorded, markRecorded] = useState(false),
     [tick, time] = useState(0)
+  const sizing = useSizing()
+  const leftGrip = useMemo(() => sizing.grip(true), [])
   const { steps, current, board, history } = p
   const s = steps[current] as Step | undefined
   useEffect(() => {
@@ -530,7 +543,21 @@ function Workbench({
     if (saveBeforeCheck) record(index)
     else go(index)
   }
+  const studio: StudioProps = { p, open, close, load: useProject, update: store }
   const content: Partial<Record<Panel, () => ReactNode>> = {
+    home: () => <Hub {...studio} locked={wait} />,
+    preferences: () => (
+      <Preferences
+        open={open}
+        reset={() => {
+          sizing.reset()
+          foldList(false)
+          foldGuide(false)
+          close()
+          notify('已恢复默认布局')
+        }}
+      />
+    ),
     search: () => (
       <QuickFind
         board={board}
@@ -810,7 +837,8 @@ function Workbench({
             <PanelLeft size={17} />
           </button>
           <em />
-          <button className="project" onClick={() => open('projects')} title="切换工程">
+          <button className="project" onClick={() => open('home')} title="工程首页">
+            <Home size={15} />
             <span>{board.name}</span>
             {board.demo && <small>Rev A</small>}
             <ChevronDown size={14} />
@@ -859,7 +887,7 @@ function Workbench({
             <span>AI</span>
           </button>
           <AppearanceMenu />
-          <button title="模型设置" aria-label="模型设置" onClick={() => open('settings')}>
+          <button title="设置" aria-label="设置" onClick={() => open('preferences')}>
             <Settings size={19} />
           </button>
           <button
@@ -877,6 +905,7 @@ function Workbench({
         </div>
       </header>
       <div
+        style={sizing.style}
         className={
           'layout' +
           (focus ? ' focus' : '') +
@@ -886,7 +915,7 @@ function Workbench({
         }
       >
         {left && <button className="scrim" aria-label="关闭流程" onClick={() => toggleLeft(false)} />}
-        <Sidebar p={p} open={fromSidebar} go={go} />
+        <Sidebar grip={leftGrip} p={p} open={fromSidebar} go={go} />
         <div className="center">
           <Workspace
             board={board}
@@ -906,6 +935,7 @@ function Workbench({
           )}
         </div>
         <aside className="right">
+          {sizing.grip(false)}
           {found ? (
             <div className="guide empty">
               <Target size={28} />

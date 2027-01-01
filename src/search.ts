@@ -6,7 +6,16 @@ export type Destination =
   | { kind: 'pad' | 'part'; point: Point }
   | {
       kind: 'command'
-      panel: 'projects' | 'report' | 'explore' | 'device' | 'ai' | 'settings' | 'mechanical'
+      panel:
+        | 'home'
+        | 'preferences'
+        | 'projects'
+        | 'report'
+        | 'explore'
+        | 'device'
+        | 'ai'
+        | 'settings'
+        | 'mechanical'
     }
 export type Match = { title: string; note: string; target: Destination; keys: string[] }
 const clean = (text: string) => text.normalize('NFKC').toLowerCase().trim()
@@ -29,6 +38,8 @@ export function buildIndex(board: Board, steps: Step[], pins: Point[]) {
     )
   )
   const actions: Match[] = [
+    item('工程首页', '最近使用', { kind: 'command', panel: 'home' }, 'home'),
+    item('设置', '外观与布局', { kind: 'command', panel: 'preferences' }, 'settings'),
     item('导入工程', '切换工程', { kind: 'command', panel: 'projects' }, 'open', 'import'),
     item('仪器设置', '选择读数来源', { kind: 'command', panel: 'device' }, 'openEXP', '手动', '模拟', '设备'),
     item('调试报告', '记录与导出', { kind: 'command', panel: 'report' }, 'CSV', 'PDF'),
