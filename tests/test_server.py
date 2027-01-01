@@ -11,7 +11,7 @@ import run
 class LocalServer(TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.http = ThreadingHTTPServer(("127.0.0.1", 0), run.Handler)
+        cls.http = run.ProbeServer(("127.0.0.1", 0), run.Handler)
         cls.http.dev = False
         cls.thread = Thread(target=cls.http.serve_forever, daemon=True)
         cls.thread.start()
@@ -34,6 +34,26 @@ class LocalServer(TestCase):
             return response.status, response.read()
         finally:
             conn.close()
+
+    def test_single_listener(self):
+        # A second launch must also exclude older launchers using SO_REUSEADDR.
+        for server in (run.ProbeServer, ThreadingHTTPServer):
+            with self.subTest(server=server), self.assertRaises(OSError):
+                with server(self.http.server_address, run.Handler):
+                    self.fail("Two servers accepted the same loopback port")
+
+    def test_desktop_reuses_healthy_service(self):
+        port = self.http.server_port
+        args = ["run.py", "--desktop", "--port", str(port)]
+        with (
+            patch("sys.argv", args),
+            patch.object(run, "STATIC", run.ROOT),
+            patch.object(run, "desktop") as desktop,
+            patch.object(run.ProbeServer, "serve_forever") as serve,
+        ):
+            run.main()
+            serve.assert_not_called()
+            desktop.assert_called_once_with(f"http://127.0.0.1:{port}/")
 
     def test_import_sample(self):
         data = self.request('/api/example')[1]

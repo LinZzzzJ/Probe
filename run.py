@@ -9,6 +9,7 @@ from pathlib import Path
 import subprocess
 import sys
 import re
+import socket
 import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -53,6 +54,18 @@ def dispatch(path, data):
     raise ValueError("没有此接口")
 
 
+class ProbeServer(ThreadingHTTPServer):
+    """Own one loopback listener so subsequent launches can find the same service."""
+
+    def server_bind(self):
+        if os.name == "nt":
+            # HTTPServer normally enables SO_REUSEADDR. Windows then lets a second
+            # listener steal requests, bypassing the desktop launcher's reuse path.
+            self.allow_reuse_address = False
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass  # No logging of project names, prompts or device data.
@@ -92,7 +105,7 @@ class Handler(BaseHTTPRequestHandler):
             from server import instruments
             return self.reply(200, instruments.status())
         if path == "/api/health":
-            return self.reply(200, {"product": "Probe", "version":"1.1.0"})
+            return self.reply(200, {"product": "Probe", "version":"1.1.1"})
         if path == "/favicon.ico":
             path = "/probe.ico"
         if path == "/api/example":
@@ -154,7 +167,7 @@ def main():
     address = '127.0.0.1'
     url = f"http://{address}:{args.port}/"
     try:
-        http = ThreadingHTTPServer((address, args.port), Handler)
+        http = ProbeServer((address, args.port), Handler)
     except OSError:
         if args.desktop:
             try:

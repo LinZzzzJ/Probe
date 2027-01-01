@@ -2,7 +2,6 @@
 
 import base64
 from http.client import HTTPConnection
-from http.server import ThreadingHTTPServer
 import json
 from pathlib import Path
 import re
@@ -21,7 +20,7 @@ def smoke():
     assert sys.flags.isolated and sys.maxsize > 2**32
     assert not (root / ".openexp.local.json").exists(), "Use a fresh extract, without local configuration."
 
-    with ThreadingHTTPServer(("127.0.0.1", 0), run.Handler) as server:
+    with run.ProbeServer(("127.0.0.1", 0), run.Handler) as server:
         server.dev = False
         thread = Thread(target=server.serve_forever, daemon=True)
         thread.start()
