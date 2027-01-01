@@ -114,7 +114,7 @@ class Handler(BaseHTTPRequestHandler):
             from server import instruments
             return self.reply(200, instruments.status())
         if path == "/api/health":
-            return self.reply(200, {"product": "Probe", "version":"3.0.0"})
+            return self.reply(200, {"product": "Probe", "version":"3.1.0"})
         if path == "/favicon.ico":
             path = "/probe.ico"
         if path == "/api/example":
@@ -148,7 +148,7 @@ class Handler(BaseHTTPRequestHandler):
         except (ConnectionError, TimeoutError):
             return
         except (ValueError, RuntimeError) as exc:
-            self.reply(400, {"error": str(exc)[:500]})
+            self.reply(400, {"error": str(exc)[:500], **getattr(exc, 'usage', {})})
         except Exception:
             self.reply(500, {"error":"无法完成操作，请检查文件格式、SDK 和本机配置"})
 

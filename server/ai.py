@@ -128,6 +128,32 @@ def _answer(data: dict, anthropic: bool) -> str:
     raise ValueError("AI 未返回可用的文字，请核对协议和模型。")
 
 
+def counts(raw, anthropic):
+    """Normalize provider counters. Missing data must never look like a free call."""
+    u = raw.get("usage") if isinstance(raw, dict) else None
+    if not isinstance(u, dict):
+        return {}
+    def valid(v):
+        return type(v) is int and 0 <= v <= 10**12
+    before = u.get("input_tokens" if anthropic else "prompt_tokens")
+    after = u.get("output_tokens" if anthropic else "completion_tokens")
+    if not valid(before) or not valid(after):
+        return {}
+    if anthropic:
+        cached = u.get("cache_read_input_tokens", 0)
+        creation = u.get("cache_creation_input_tokens", 0)
+        if not valid(cached) or not valid(creation):
+            return {}
+        before += cached + creation
+    else:
+        detail = u.get("prompt_tokens_details")
+        cached = detail.get("cached_tokens", 0) if isinstance(detail, dict) else 0
+        creation = 0
+        if not valid(cached) or cached > before:
+            return {}
+    return {"usage": {"input": before, "output": after, "cached": cached, "creation": creation}}
+
+
 def ask(payload: dict) -> dict:
     """Send one explicit test or question. No credentials or history are retained."""
     if not isinstance(payload, dict) or payload.get("action") not in ("test", "ask", "review"):
@@ -163,10 +189,16 @@ def ask(payload: dict) -> dict:
             headers["Authorization"] = f"Bearer {key}"
         if not testing:
             messages.insert(0, {"role": "system", "content": system})
-    answer = _answer(_post(endpoint, headers, body), anthropic)
-    if testing:
-        return {"answer": "连接成功"}
-    answer = answer.replace(key, "[已隐藏]") if key else answer
-    if review:
-        return {"study": study.parse(answer, keys)}
-    return {"answer": answer}
+    raw = _post(endpoint, headers, body)
+    usage = counts(raw, anthropic)
+    try:
+        answer = _answer(raw, anthropic)
+        if testing:
+            return {"answer": "连接成功", **usage}
+        answer = answer.replace(key, "[已隐藏]") if key else answer
+        if review:
+            return {"study": study.parse(answer, keys), **usage}
+        return {"answer": answer, **usage}
+    except ValueError as exc:
+        exc.usage = usage
+        raise

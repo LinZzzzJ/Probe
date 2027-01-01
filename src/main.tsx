@@ -84,8 +84,11 @@ import { Quality } from './Quality'
 import { Sequence } from './Sequence'
 import { advance } from './sequence'
 import { ListChecks } from 'lucide-react'
+import { Usage, UsageButton } from './Usage'
+import { Sparkles } from 'lucide-react'
 type Panel =
   | 'home'
+  | 'usage'
   | 'sequence'
   | 'quality'
   | 'wave'
@@ -112,6 +115,7 @@ type Panel =
 const titles: Record<Panel, string> = {
   search: '快速查找',
   home: '工程首页',
+  usage: 'AI 用量',
   sequence: '测试序列',
   quality: '良品对比与故障库',
   wave: '波形工作台',
@@ -136,6 +140,7 @@ const titles: Record<Panel, string> = {
   reset: '开始新一轮测试',
 }
 const englishTitles: Record<Panel, string> = {
+  usage: 'AI usage',
   search: 'Search',
   home: 'Workspace',
   sequence: 'Sequence',
@@ -742,6 +747,7 @@ function Workbench({
         }}
       />
     ),
+    usage: () => <Usage settings={() => open('settings')} />,
     home: () => <Hub {...studio} locked={wait} />,
     preferences: () => (
       <Preferences
@@ -1239,6 +1245,15 @@ function Workbench({
           ) : s && m ? (
             <>
               <div className="guide">
+                <div className="engineerLine">
+                  <button onClick={() => open('research')}>
+                    <Sparkles size={14} />
+                    AI 工程师
+                  </button>
+                  <button title="AI 使用情况" onClick={() => open('usage')}>
+                    用量 ↗
+                  </button>
+                </div>
                 <div className="stepNum between">
                   <h1>{stepTitle(s)}</h1>
                   <button
@@ -1408,6 +1423,8 @@ function Workbench({
           {en ? (guided ? 'Guided' : 'Engineer') : guided ? '引导' : '工程师'}
           <ChevronDown size={12} />
         </button>
+        <em />
+        <UsageButton show={() => open('usage')} />
         <em />
         <span className="statusBoard">{board.name}</span>
         {board.width > 0 && (

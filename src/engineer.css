@@ -1,0 +1,128 @@
+dialog:has(.ledger) {
+  width: min(830px, 96vw);
+}
+.stack {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.wrap {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ledger select {
+  max-width: min(100%, 340px);
+}
+.ledger input {
+  width: 94px;
+  min-width: 70px;
+}
+.ledger form {
+  margin-top: 10px;
+}
+.ledger form small {
+  flex: 1;
+  min-width: 160px;
+  overflow-wrap: anywhere;
+}
+.ledger details {
+  background: var(--light);
+  color: var(--text);
+}
+.kpis {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.kpis > div {
+  display: grid;
+  gap: 6px;
+  background: var(--light);
+  border-radius: 14px;
+  padding: 16px;
+}
+.kpis strong {
+  font-family: var(--numbers);
+  letter-spacing: -0.6px;
+  font-weight: 600;
+  font-size: clamp(18px, 1.6vw, 24px);
+  overflow-wrap: anywhere;
+}
+.kpis > div:first-child {
+  background: var(--pale);
+  color: var(--blue);
+}
+.bars {
+  display: flex;
+  justify-content: space-evenly;
+  align-items: end;
+  gap: 4px;
+  min-height: 80px;
+}
+.bars div {
+  display: grid;
+  justify-items: center;
+  flex: 1;
+  gap: 7px;
+}
+.bars i {
+  border-radius: 5px 5px 2px 2px;
+  width: 80%;
+  max-width: 46px;
+  background: var(--blue);
+}
+.usageTable {
+  max-height: 32vh;
+  overflow: auto;
+}
+.usageTable > div {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 0.55fr;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding: 12px 3px;
+  align-items: center;
+  font-size: 13px;
+}
+.usageTable small {
+  display: block;
+  margin-top: 4px;
+}
+.usageTable span {
+  overflow-wrap: anywhere;
+}
+.usageTable span:last-child {
+  text-align: right;
+}
+.usageChip b {
+  font-size: 11px;
+  color: var(--blue);
+}
+.engineerLine {
+  margin-bottom: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--blue);
+}
+.engineerLine button {
+  font-weight: 600;
+}
+@media (max-width: 690px) {
+  .kpis {
+    grid-template-columns: 1fr 1fr;
+  }
+  .statusbar .statusBoard,
+  .statusbar .usageChip b {
+    display: none;
+  }
+  .statusbar {
+    gap: 6px;
+  }
+  .kpis > div {
+    padding: 10px;
+  }
+}

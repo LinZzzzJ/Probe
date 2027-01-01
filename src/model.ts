@@ -1,3 +1,4 @@
+import { track } from './usage'
 export type Side = 'top' | 'bottom'
 export type XY = { x: number; y: number }
 export type Pad = XY & { side?: Side; number: string; net: string; w: number; h: number; rotation: number }
@@ -360,15 +361,24 @@ export function suggest(board: Board): Step[] {
   return steps.sort((a, b) => rankStep(a) - rankStep(b))
 }
 export async function api<T>(path: string, data?: object): Promise<T> {
-  const resp = await fetch(
-    '/api/' + path,
-    data
-      ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }
-      : {}
-  )
-  const result = await resp.json().catch(() => ({ error: '本地服务返回了无效响应' }))
-  if (!resp.ok || result.error) throw new Error(result.error || '本地服务不可用')
-  return result
+  const start = performance.now()
+  let ok = false,
+    usage: unknown
+  try {
+    const resp = await fetch(
+      '/api/' + path,
+      data
+        ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }
+        : {}
+    )
+    const result = await resp.json().catch(() => ({ error: '本地服务返回了无效响应' }))
+    usage = result?.usage
+    if (!resp.ok || result.error) throw new Error(result.error || '本地服务不可用')
+    ok = true
+    return result
+  } finally {
+    if (path === 'ai' && data) track(data, performance.now() - start, ok, usage)
+  }
 }
 export function csv(session: Session) {
   const escape = (v: string | number) =>
