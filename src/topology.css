@@ -15,7 +15,7 @@
 .powerTree {
   padding: 14px;
   background: var(--light);
-  border-radius: 15px;
+  border-radius: var(--radius-panel);
   display: grid;
   gap: 12px;
   max-height: 34vh;
@@ -27,7 +27,8 @@
   color: var(--subtle);
 }
 .pathLine button {
-  min-height: 38px;
+  min-height: 40px;
+  border-radius: var(--radius-group);
   background: var(--surface);
   color: var(--text);
   font-weight: 550;

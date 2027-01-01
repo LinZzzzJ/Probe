@@ -99,8 +99,9 @@
 }
 #themePicker {
   color: var(--ink);
-  background: var(--float);
-  box-shadow: var(--shade);
+  background: var(--glass);
+  backdrop-filter: var(--material);
+  box-shadow: var(--rim), var(--shade);
   border: 1px solid var(--line);
   border-radius: 14px;
   margin: 0;

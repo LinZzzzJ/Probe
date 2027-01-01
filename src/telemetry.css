@@ -26,7 +26,8 @@
   max-width: 310px;
 }
 .readingCard b {
-  font: 620 22px var(--numbers);
+  font: 600 22px var(--numbers);
+  font-variant-numeric: tabular-nums;
   color: var(--blue);
   letter-spacing: -0.4px;
 }

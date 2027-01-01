@@ -827,14 +827,16 @@ h1 {
   text-overflow: ellipsis;
   max-width: 39%;
 }
-.readout {
-  margin-top: 22px;
-  padding: var(--pad);
+.guide .readout {
   background: var(--surface);
   box-shadow:
     0 1px 3px #101c3010,
     0 0 0 1px var(--line);
   border-radius: var(--radius-panel);
+}
+.readout {
+  margin-top: 22px;
+  padding: var(--pad);
 }
 .readingTitle {
   font-size: 13px;
