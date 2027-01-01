@@ -1,3 +1,4 @@
+import { comparisonText } from './reference'
 import { summarize } from './signal'
 import type { Project } from './storage'
 import { units, pointName, measures, limits, sources, judge, type Mode, type Step } from './model'
@@ -174,7 +175,13 @@ export function collect(p: Project, query: string, mode: Mode, value?: number) {
     add('资料摘录', r.name + ' · 第 ' + r.page + ' 页\n' + r.text)
   if (p.trace)
     add('波形统计', summarize(p.trace) + (p.trace.step === current?.id ? '' : ' · 与当前测试项不同'))
-  return rows
+  for (const line of comparisonText(p)
+    .filter((l) => l[5] !== '')
+    .slice(0, 6))
+    add('基准对比', '项目/测点/基准来源/仪器/基准/本次/单位/差异/判定 · ' + line.join(' · '))
+  for (const r of (p.repairs || []).slice(0, 4))
+    add('维修记录', [r.point, r.issue, r.action, r.state].join(' · '))
+  return rows.slice(0, 100)
 }
 export function actionIndex(id: string, record: Investigation, steps: Step[]) {
   const i = Number(id.slice(1)) - 1

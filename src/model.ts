@@ -52,6 +52,7 @@ export type Step = {
   troubleshoot?: string
 }
 export type RecordEntry = {
+  instrumentId?: string
   step: Step
   when: string
   mode: Mode

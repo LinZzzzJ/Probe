@@ -42,7 +42,7 @@ export function Research({
   const profiles = presets(initial)
   const [task, choose] = useState<keyof typeof goals>(signalTask ? 'signal' : 'diagnosis'),
     [question, type] = useState(''),
-    [omit, hide] = useState<string[]>(['资料摘录', '测量记录', '器件']),
+    [omit, hide] = useState<string[]>(['资料摘录', '测量记录', '器件', '基准对比', '维修记录']),
     [result, set] = useState<Investigation>(),
     [busy, wait] = useState(false),
     [error, fail] = useState('')

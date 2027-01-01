@@ -80,8 +80,10 @@ import { Research } from './Research'
 import { remember } from './profiles'
 import { routed } from './reasoning'
 import { Wave } from './Wave'
+import { Quality } from './Quality'
 type Panel =
   | 'home'
+  | 'quality'
   | 'wave'
   | 'research'
   | 'topology'
@@ -106,6 +108,7 @@ type Panel =
 const titles: Record<Panel, string> = {
   search: '快速查找',
   home: '工程首页',
+  quality: '良品对比与故障库',
   wave: '波形工作台',
   research: '工程分析',
   topology: '系统拓扑',
@@ -290,6 +293,7 @@ function Workbench({
     [err, fail] = useState(''),
     [toast, notify] = useState(warning)
   const [manual, type] = useState(''),
+    [instrumentId, identify] = useState<string>(),
     [hardware, reading] = useState<number>(),
     [signalTask, waveReview] = useState(false),
     [recorded, markRecorded] = useState(false),
@@ -487,6 +491,7 @@ function Workbench({
   function record(review?: number) {
     if (!s || value === undefined || found || !valid || !allowed) return
     const entry = makeEntry(s, value, device.mode, measurementName(s, device))
+    if (live) entry.instrumentId = instrumentId
     const entries = [...history, entry]
     const { index, report, returning } = afterReading(
       routing,
@@ -524,16 +529,20 @@ function Workbench({
     markRecorded(false)
     reading(undefined)
     try {
-      const r = await api<{ value: number; quantity: string; unit: string; model: string; channel?: number }>(
-        'measure',
-        {
-          model: device.model,
-          resource: device.resource,
-          quantity: s.quantity,
-          confirmed: true,
-          ...(device.kind === 'scope' ? { channel: device.channel } : {}),
-        }
-      )
+      const r = await api<{
+        value: number
+        quantity: string
+        unit: string
+        model: string
+        channel?: number
+        identity?: string
+      }>('measure', {
+        model: device.model,
+        resource: device.resource,
+        quantity: s.quantity,
+        confirmed: true,
+        ...(device.kind === 'scope' ? { channel: device.channel } : {}),
+      })
       if (
         !Number.isFinite(r.value) ||
         r.unit !== units(s) ||
@@ -542,6 +551,7 @@ function Workbench({
         (device.kind === 'scope' && r.channel !== device.channel)
       )
         throw Error('返回数据与当前仪表或模式不匹配。')
+      identify(typeof r.identity === 'string' ? r.identity.split(',').slice(0, 3).join(',') : undefined)
       reading(r.value)
       setPanel(undefined)
     } catch (e) {
@@ -599,6 +609,21 @@ function Workbench({
         research={() => {
           open('research')
           waveReview(true)
+        }}
+      />
+    ),
+    quality: () => (
+      <Quality
+        p={p}
+        update={store}
+        go={go}
+        start={(next) => {
+          clear()
+          locate(undefined)
+          store(next)
+          foldGuide(false)
+          expand(false)
+          close()
         }}
       />
     ),
@@ -672,7 +697,14 @@ function Workbench({
         }}
       />
     ),
-    report: () => <Report session={p} go={go} />,
+    report: () => (
+      <>
+        <button className="link" onClick={() => open('quality')}>
+          良品对比与故障库 →
+        </button>
+        <Report session={p} go={go} />
+      </>
+    ),
     ai: () => (
       <>
         <button className="link" onClick={() => open('research')}>
@@ -801,6 +833,11 @@ function Workbench({
               id: crypto.randomUUID(),
               current: 0,
               history: [],
+              trace: undefined,
+              investigations: [],
+              repairs: [],
+              conditions: undefined,
+              reference: undefined,
               board: { ...board, name: board.name + ' · 复测' },
             })
             clear()

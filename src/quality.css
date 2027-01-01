@@ -1,0 +1,45 @@
+.runFields {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.6fr;
+  gap: 14px;
+}
+.compareList {
+  display: grid;
+  overflow: auto;
+  max-height: 41vh;
+}
+.compareList > div,
+.compareList > button {
+  padding: 13px 8px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.4fr);
+  gap: 10px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  min-width: 455px;
+}
+.compareList > div {
+  background: var(--light);
+}
+.compareList small {
+  display: block;
+  font-size: 11px;
+  margin-top: 5px;
+}
+.sheetView details label,
+.sheetView details button,
+.sheetView details p {
+  margin-top: 12px;
+}
+@media (max-width: 620px) {
+  .runFields {
+    grid-template-columns: 1fr 1fr;
+  }
+  .runFields label:last-child {
+    grid-column: 1/-1;
+  }
+}
