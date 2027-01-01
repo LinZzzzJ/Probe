@@ -70,8 +70,9 @@ export function Face({ driver: d }: { driver: Driver }) {
     </svg>
   )
 }
-type Props = { locked: (b: boolean) => void; settings: () => void; wave: () => void }
-export function Bench({ settings, wave, locked }: Props) {
+import type { Mentor } from './BenchAI'
+type Props = { mentor: Mentor; locked: (b: boolean) => void; settings: () => void; wave: () => void }
+export function Bench({ mentor, settings, wave, locked }: Props) {
   const [flow, run] = useState(false),
     [busy, hold] = useState(false),
     [focusStep, go] = useState('')
@@ -200,6 +201,7 @@ export function Bench({ settings, wave, locked }: Props) {
         </div>
       ) : flow ? (
         <BenchRun
+          mentor={mentor}
           plan={plan}
           save={save}
           drivers={devices}

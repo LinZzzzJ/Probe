@@ -891,7 +891,19 @@ function Workbench({
     ),
     memory: () => <Memory p={p} review={investigate} quality={() => open('quality')} />,
     roster: () => <Roster config={config} settings={() => open('settings')} />,
-    bench: () => <Bench locked={wait} settings={() => open('device')} wave={() => open('wave')} />,
+    bench: () => (
+      <Bench
+        mentor={{
+          config: assigned('bench', config),
+          step: s,
+          settings: () => open('settings'),
+          usage: () => open('usage'),
+        }}
+        locked={wait}
+        settings={() => open('device')}
+        wave={() => open('wave')}
+      />
+    ),
     home: () => <Hub {...studio} locked={wait} />,
     preferences: () => (
       <Preferences

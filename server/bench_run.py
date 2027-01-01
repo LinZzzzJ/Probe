@@ -20,6 +20,8 @@ def sample(row):
         return "演练 · " + row["model"]
     if row["key"] == "flow.wait":
         return {"seconds":row["params"]["seconds"]}
+    if row["key"] == "measure_vpp":
+        return 0.038
     if row["key"].startswith("set_") or not unit:
         return "模拟完成"
     return {"V": 3.302 if row["model"] != "DP832" else 5.01, "A": 0.047, "Hz": 1000.0,

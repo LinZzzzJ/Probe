@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
+  Sparkles,
   ArrowDown,
   ArrowUp,
   Copy,
@@ -184,7 +185,9 @@ function Inspector({ s, op, d, apply }: { s: BenchStep; op: Op; d: Driver; apply
     </section>
   )
 }
+import { BenchAI, type Mentor } from './BenchAI'
 type Props = {
+  mentor: Mentor
   plan: Rack
   drivers: Driver[]
   save: (r: Rack) => void
@@ -192,7 +195,8 @@ type Props = {
   lock: (b: boolean) => void
   focus: string
 }
-export function BenchRun({ plan, drivers, save, add, lock, focus }: Props) {
+export function BenchRun({ mentor, plan, drivers, save, add, lock, focus }: Props) {
+  const [assistant, assist] = useState(false)
   const { steps } = plan
   const [which, select] = useState(focus),
     [mode, choose] = useState<BenchMode>('demo'),
@@ -281,6 +285,23 @@ export function BenchRun({ plan, drivers, save, add, lock, focus }: Props) {
       lock(active)
     }
   }
+  if (assistant)
+    return (
+      <BenchAI
+        mentor={mentor}
+        plan={plan}
+        drivers={drivers}
+        run={job && preview ? { job, rows: preview.rows } : undefined}
+        back={() => assist(false)}
+        lock={lock}
+        accept={(items) => {
+          edit([...steps, ...items])
+          select(items[0].id)
+          choose('demo')
+          assist(false)
+        }}
+      />
+    )
   return (
     <div className="runner">
       <div className="planBoard">
@@ -300,10 +321,18 @@ export function BenchRun({ plan, drivers, save, add, lock, focus }: Props) {
             </small>
           </h3>
           {!preview ? (
-            <button className="link" disabled={busy} onClick={add}>
-              <Plus size={15} />
-              添加操作
-            </button>
+            <div className="flowBar">
+              {!!plan.slots.length && (
+                <button className="link" disabled={busy} onClick={() => assist(true)}>
+                  <Sparkles size={15} />
+                  AI 编排
+                </button>
+              )}
+              <button className="link" disabled={busy} onClick={add}>
+                <Plus size={15} />
+                添加操作
+              </button>
+            </div>
           ) : (
             <b className={live ? 'error' : 'blue'}>{live ? '实机' : '离线演练'}</b>
           )}
@@ -342,7 +371,8 @@ export function BenchRun({ plan, drivers, save, add, lock, focus }: Props) {
                   <i>{i + 1}</i>
                   <span>
                     <small>
-                      {slot?.name || d?.model} · {d?.model}
+                      {slot?.name || d?.model}
+                      {slot?.name !== d?.model ? ' · ' + d?.model : ''}
                     </small>
                     <b>{op?.label || '操作失效'}</b>
                     {Object.keys(row.params).length > 0 && <small>{hint(row.params)}</small>}
@@ -523,6 +553,12 @@ export function BenchRun({ plan, drivers, save, add, lock, focus }: Props) {
             </button>
           ) : (
             <>
+              {job && (
+                <button className="primary" onClick={() => assist(true)} disabled={busy}>
+                  <Sparkles size={16} />
+                  AI 复盘
+                </button>
+              )}
               {!job && (
                 <button
                   disabled={busy || (live && (!confirm || (!!sensitive && phrase !== '已核对')))}
