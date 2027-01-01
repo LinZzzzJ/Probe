@@ -1,0 +1,577 @@
+/* The stage fills the window; the grid defines a safe area for labels and picking. */
+@media screen {
+  :root {
+    --sky:
+      radial-gradient(ellipse at 85% 0%, #d6e0ff, transparent 52%),
+      radial-gradient(ellipse at 5% 90%, #c8e7ed, transparent 58%),
+      linear-gradient(158deg, #dce8fa, #f8fcff 44%, #dae4f1);
+    --frost: #ffffffa8;
+    --rim-line: #ffffffda;
+    --elevation: inset 0 1px 1px #ffffffce, 0 16px 38px -12px #344d762e, 0 2px 6px #172e530d;
+  }
+  :root[data-theme='dark'] {
+    --sky:
+      radial-gradient(ellipse at 87% 4%, #26385b, transparent 52%),
+      radial-gradient(ellipse at 4% 85%, #14393e, transparent 53%),
+      linear-gradient(150deg, #141f34, #142030 42%, #080d16);
+    --frost: #18212fbf;
+    --rim-line: #ebf5ff24;
+    --elevation: inset 0 1px 1px #ffffff16, 0 20px 55px -12px #0006, 0 1px 4px #0002;
+  }
+  main {
+    isolation: isolate;
+    background: var(--sky);
+    --inset: clamp(12px, 1.25vw, 24px);
+    --gap: clamp(14px, 1.2vw, 22px);
+  }
+  main::before {
+    content: '';
+    position: absolute;
+    pointer-events: none;
+    inset: 0;
+    background: radial-gradient(circle, var(--grid) 1px, transparent 1.2px) center/26px 26px;
+    mask-image: radial-gradient(ellipse, black 20%, transparent 86%);
+    z-index: -1;
+  }
+  .bar,
+  .statusbar,
+  .center .workspace {
+    background: transparent;
+  }
+  .layout:not(.focus) .center {
+    box-shadow: none;
+    border-radius: 0;
+  }
+  .bar :is(.brand, nav, .extra),
+  .layout :is(.left, .right),
+  .focusDock {
+    border: 1px solid var(--rim-line);
+    backdrop-filter: var(--material);
+    background: linear-gradient(140deg, #ffffff0e, transparent 45%), var(--frost);
+    box-shadow: var(--elevation);
+  }
+  .bar {
+    padding-inline: var(--inset);
+    height: 80px;
+    gap: 10px;
+  }
+  .bar .brand,
+  .bar .extra,
+  .bar nav {
+    flex: 0 1 auto;
+    border-radius: 28px;
+    padding: 5px;
+    min-height: 48px;
+  }
+  .bar .brand,
+  .bar .extra {
+    padding-inline: 10px;
+  }
+  .bar .extra,
+  .bar nav {
+    flex-shrink: 0;
+  }
+  .bar .project {
+    max-width: clamp(110px, 14vw, 320px);
+  }
+  .bar .brand > b {
+    font-size: 18px;
+    letter-spacing: -0.6px;
+  }
+  .bar nav .active,
+  .bar nav .active:hover:not(:disabled) {
+    color: white;
+    background: var(--action);
+    box-shadow:
+      inset 0 1px 2px #fff5,
+      0 3px 9px #1268cc36;
+  }
+  .bar nav button:not(.project, .brand-mark) {
+    height: 36px;
+  }
+  .bar .extra .spatialToggle[aria-pressed='true'] {
+    background: var(--pale);
+    color: var(--blue);
+  }
+  .layout .left,
+  .layout .right {
+    border-radius: 26px;
+    z-index: 5;
+  }
+  .layout .left {
+    margin-left: var(--inset);
+  }
+  .layout .right {
+    margin-right: var(--inset);
+  }
+  main .layout .grip {
+    top: 22px;
+    bottom: 22px;
+  }
+  .layout .progress {
+    padding-top: 20px;
+  }
+  .progress h2 {
+    font-size: 17px;
+  }
+  .progress h2 span {
+    background: var(--hover);
+    border-radius: 14px;
+    padding: 3px 9px;
+  }
+  .left .rail {
+    height: 4px;
+    margin-top: 15px;
+    background: var(--hover);
+  }
+  .left .item.selected {
+    box-shadow:
+      inset 0 1px 2px #fff3,
+      0 4px 11px #1857cd20;
+    border-radius: 12px;
+  }
+  .left .section {
+    letter-spacing: 0.04em;
+  }
+  .left .item {
+    font-size: 14px;
+  }
+  .sideFoot {
+    border-color: var(--hover);
+  }
+  .left .sideFoot button:first-child {
+    background: var(--hover);
+    border-radius: 16px;
+    flex: 1;
+  }
+  .statusbar {
+    padding-inline: calc(var(--inset) + 12px);
+    height: 44px;
+  }
+  .right .guide {
+    padding-top: 14px;
+  }
+  .right .engineerLine {
+    margin-bottom: 8px;
+  }
+  .right .engineerLine button:first-child {
+    color: var(--blue);
+  }
+  .guide .readout {
+    --muted: #b5c7dd;
+    --text: #f0f6ff;
+    --subtle: #91a7bd;
+    --stroke: #536c85;
+    --blue: #72d8ff;
+    --green: #61e3b4;
+    --ok-bg: #133f3c;
+    --light: #233247;
+    --surface: #112133;
+    --control: #384d64;
+    --line: #ffffff21;
+    --danger: #ff9488;
+    --fail-bg: #552a30;
+    color: #f6fbff;
+    margin-top: 16px;
+    border-radius: 19px;
+    background:
+      radial-gradient(ellipse at 90% 16%, #22507c82, transparent 75%),
+      linear-gradient(148deg, #162c42, #101925 81%);
+    box-shadow:
+      inset 0 1px 1px #ffffff36,
+      0 4px 10px #1c344329,
+      0 14px 28px -18px #12284988;
+    padding: 16px 18px;
+  }
+  .readout.overLimit .value {
+    color: var(--danger);
+  }
+  .readout input {
+    color: inherit;
+  }
+  .guide .readout .value strong:not(.smaller) {
+    font-weight: 500;
+  }
+  .readout .value span {
+    font-size: 20px;
+    font-weight: 500;
+  }
+  .readout .scopeTrace svg {
+    border: 0;
+    background-size: 8.333% 25%;
+  }
+  .readout .miniature svg {
+    height: 42px;
+    margin-bottom: 10px;
+  }
+  .readout .meterStats {
+    margin-top: 12px;
+    padding-top: 11px;
+  }
+  .readout .meterStats b {
+    font-size: 14px;
+  }
+  .guide .tolerance {
+    color: var(--muted);
+  }
+  .guide .meterRail i {
+    box-shadow: 0 0 8px var(--blue);
+  }
+  .guide .probes button {
+    min-height: 36px;
+  }
+  .guide .probes small {
+    background: var(--hover);
+    font-weight: 600;
+  }
+  .right .actions .primary {
+    background: linear-gradient(175deg, #0871e5, #0057c6);
+    box-shadow:
+      inset 0 1px 2px #ffffff69,
+      0 6px 18px #0353c535;
+  }
+  .right .actions .primary:hover:not(:disabled) {
+    filter: brightness(1.06);
+  }
+  .right .actions .primary:active:not(:disabled) {
+    filter: brightness(0.9);
+  }
+  .workspace .tools {
+    bottom: 14px;
+    padding: 7px;
+    gap: 4px;
+  }
+  .workspace .tools button {
+    width: 37px;
+    height: 36px;
+  }
+  .workspace .views,
+  .workspace .face,
+  .workspace .topTools {
+    top: 4px;
+  }
+  .workspace .axis {
+    bottom: 10px;
+  }
+  .workspace .mark.sense {
+    box-shadow:
+      0 0 0 3px white,
+      0 0 0 8px #ff48333b,
+      0 0 22px #fe2f16cc;
+  }
+  .workspace .tag {
+    font-size: 14px;
+  }
+  .focusDock {
+    margin: 0 var(--inset) var(--inset);
+    border-radius: 24px;
+  }
+}
+@media (min-width: 681px) {
+  .layout .center,
+  .center .workspace,
+  .workspace .scene {
+    overflow: visible;
+  }
+  .layout {
+    isolation: isolate;
+  }
+  .layout .right {
+    --gap: clamp(14px, 1.27vw, 22px);
+  }
+  .layout:not(.hideGuide) .right {
+    min-width: 0;
+  }
+  .guide {
+    scrollbar-gutter: auto;
+  }
+}
+@media (min-width: 1011px) {
+  main .layout:not(.hideList) {
+    --list: min(27vw, var(--listWidth, clamp(211px, 17.8vw, 290px)));
+  }
+  main .layout:not(.hideGuide) {
+    --guide: min(34vw, var(--guideWidth, clamp(308px, 24.6vw, 414px)));
+  }
+}
+@media (max-width: 1370px) {
+  .bar .extra span,
+  .bar .quickButton kbd {
+    display: none;
+  }
+}
+@media (max-width: 1100px) {
+  .bar .brand > b,
+  .bar .brand em {
+    display: none;
+  }
+}
+@media (max-width: 1010px) {
+  .menu .left {
+    margin: 0 0 0 8px;
+    z-index: 7;
+  }
+  main .layout:not(.hideGuide) {
+    --guide: 296px;
+  }
+}
+@media (max-height: 835px) {
+  .bar {
+    height: 68px;
+  }
+  .statusbar {
+    height: 36px;
+  }
+  .guide .readout {
+    padding: 12px 14px;
+    margin-top: 10px;
+  }
+  .readout .miniature svg {
+    height: 30px;
+    margin-bottom: 5px;
+  }
+  .readout .meterStats {
+    margin-top: 8px;
+    padding-top: 8px;
+  }
+  .guide .spec,
+  .guide .probes {
+    margin-top: 6px;
+    padding-top: 6px;
+  }
+  .guide .spec button,
+  .guide .probes button {
+    padding-block: 6px;
+  }
+  .guide .note {
+    margin-top: 2px;
+  }
+  .right .engineerLine {
+    margin-bottom: 3px;
+  }
+}
+@media (max-width: 680px) {
+  .bar {
+    height: 54px;
+    gap: 3px;
+    padding: 0 6px;
+  }
+  .bar .brand,
+  .bar nav,
+  .bar .extra {
+    padding: 2px;
+    min-height: 36px;
+  }
+  .bar .brand {
+    flex-shrink: 0;
+  }
+  .bar nav button:not(.project, .brand-mark) {
+    height: 30px;
+  }
+  .layout .right {
+    margin: 0 8px 8px;
+  }
+  .workspace .face,
+  .workspace .views,
+  .workspace .topTools {
+    top: 9px;
+  }
+  .statusbar {
+    padding-inline: 10px;
+    height: 34px;
+  }
+  .focusDock {
+    margin: 0 6px 6px;
+  }
+}
+@container (max-width: 480px) {
+  .center .workspace .tools {
+    gap: 1px;
+    padding: 4px;
+  }
+  .center .workspace .tools button {
+    width: 29px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .meterRail i {
+    transition: left 0.14s var(--ease);
+  }
+  .layout .left,
+  .layout .right {
+    animation: float-in 0.29s var(--ease);
+  }
+  .guide .readout {
+    animation: enter-meter 0.22s var(--ease);
+  }
+  @keyframes float-in {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+  }
+  @keyframes enter-meter {
+    from {
+      opacity: 0.65;
+      transform: translateY(4px);
+    }
+  }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  :root,
+  :root[data-theme] {
+    --frost: var(--float);
+  }
+}
+
+/* The same spatial hierarchy inside guided work and the instrument rack. */
+@media screen {
+  dialog:has(.pilot, .station, .hub) {
+    border: 1px solid var(--rim-line);
+    border-radius: 28px;
+  }
+  dialog:has(.pilot, .station, .hub) > section > header {
+    background: var(--glass);
+    padding-block: 18px;
+  }
+  .pDesk,
+  .station .rackHome {
+    background: var(--sky);
+  }
+  .pDesk {
+    border-top: 1px solid var(--line);
+  }
+  .pDesk .pCenter {
+    background: transparent;
+    border: 0;
+  }
+  .pMapBar > .flowBar {
+    border-radius: 24px;
+    background: var(--glass);
+    padding: 4px;
+    box-shadow: var(--rim), var(--shade);
+  }
+  .pMapBar .flowBar button {
+    background: none;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+  .pMapBar .flowBar button:hover {
+    background: var(--hover);
+  }
+  .pDesk .pNav,
+  .pDesk .pAction,
+  .pDesk .pResults,
+  .station .rackIntro {
+    background: var(--frost);
+    border: 1px solid var(--rim-line);
+    border-radius: 20px;
+    box-shadow: var(--elevation);
+  }
+  .pDesk .pResults {
+    background: var(--surface);
+  }
+  .pDesk .pAction .pPins {
+    background: var(--hover);
+  }
+  .pDesk .pAction .pSpec {
+    border: 0;
+    box-shadow: var(--rim);
+  }
+  .pDesk .pAction .pOpinion {
+    background: var(--surface);
+    box-shadow: 0 1px 5px #15234912;
+  }
+  .pDesk .pNav {
+    margin: 12px 0 12px 12px;
+    padding-inline: 10px;
+  }
+  .pDesk .pAction {
+    margin: 12px 12px 12px 0;
+    padding: 18px;
+  }
+  .station .deckCard,
+  .station .deckAdd {
+    border-radius: 20px;
+    border-color: var(--rim-line);
+    box-shadow: var(--elevation);
+  }
+  .station .deckCard {
+    background: linear-gradient(145deg, var(--surface) 40%, var(--light));
+  }
+  .station .deckCard:hover,
+  .station .deckAdd:hover {
+    border-color: var(--blue);
+  }
+  .station .deckCard .panelArt {
+    filter: drop-shadow(0 7px 5px #0b244522);
+  }
+  .station .telemetryCards .readingCard {
+    background: linear-gradient(145deg, #1d354f, #0e1724);
+    color: #c3d2e5;
+  }
+  .station .readingCard:not(.failed) b,
+  .station .readingCard svg {
+    color: #72d8ff;
+  }
+  .station .readingCard.failed b {
+    color: #ff9a93;
+  }
+  .station .readingCard small {
+    color: #c3d2e5;
+  }
+  .station .telemetryCards .readingCard:hover {
+    box-shadow: inset 0 0 0 2px #72d8ff;
+  }
+  .station .runControls .primary {
+    border-radius: 24px;
+  }
+  .station .instrumentHero {
+    background: var(--sky);
+  }
+}
+@media (max-width: 1010px) {
+  .pDesk .pNav {
+    margin: 10px;
+  }
+}
+@media (max-width: 710px) {
+  .pDesk .pAction {
+    margin: 8px;
+  }
+}
+@media (max-width: 920px) {
+  .bar:has(.spatialToggle) .brand .project {
+    max-width: 92px;
+  }
+  .bar:has(.spatialToggle) .brand,
+  .bar:has(.spatialToggle) .extra {
+    gap: 1px;
+    padding-inline: 4px;
+  }
+}
+@media (min-width: 861px) and (max-width: 980px) {
+  .bar:has(.spatialToggle) nav button {
+    padding-inline: 6px !important;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .station .readingCard,
+  .pResults {
+    animation: enter-meter 0.21s var(--ease);
+  }
+  .workspace .tools button,
+  .bar button,
+  .primary {
+    transition:
+      transform 0.18s var(--ease),
+      color 0.15s,
+      background-color 0.15s,
+      box-shadow 0.15s;
+  }
+  .workspace .tools button:active:not(:disabled),
+  .bar button:active:not(:disabled),
+  .primary:active:not(:disabled) {
+    transform: scale(0.965);
+  }
+}

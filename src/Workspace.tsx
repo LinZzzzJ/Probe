@@ -17,7 +17,7 @@ import { defaultLayers } from './artwork'
 import { inspectBoard, type Hit } from './inspection'
 import { BoardHover, LayerPicker } from './BoardOverlay'
 import './board.css'
-import { defaultView, engine, detailView, type View } from './renderer'
+import { orientation, defaultView, engine, detailView, type View } from './renderer'
 import { type Board, type Point, type Step, pointName, allPoints, componentLocation } from './model'
 import { obstruction } from './mechanical'
 
@@ -106,7 +106,33 @@ export const Workspace = memo(function Workspace({
   const [showShell, show] = useState(true)
   const [detail, magnify] = useState(false)
   const frame = useRef(0)
-  const cancel = () => cancelAnimationFrame(frame.current)
+  const [pose, turn] = useState<ReturnType<typeof orientation>>()
+  const cancel = () => {
+    cancelAnimationFrame(frame.current)
+    turn(undefined)
+  }
+  function rotate(next: View) {
+    cancel()
+    set(next)
+    if (flatOnly || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const from = pose ?? orientation(view),
+      to = orientation(next)
+    if (from.x === to.x && from.y === to.y && from.z === to.z) return
+    turn(from)
+    const begin = performance.now()
+    const animate = (now: number) => {
+      const t = Math.min(1, Math.max(0, (now - begin) / 440))
+      const ease = t * t * (3 - 2 * t)
+      const mix = (a: number, b: number) => a + (b - a) * ease
+      if (t === 1) {
+        turn(undefined)
+        return
+      }
+      turn({ x: mix(from.x, to.x), y: mix(from.y, to.y), z: mix(from.z, to.z) })
+      frame.current = requestAnimationFrame(animate)
+    }
+    frame.current = requestAnimationFrame(animate)
+  }
   const dark = useSyncExternalStore(subscribe, isDark)
   const area = useRef<HTMLDivElement>(null),
     scene = useRef<ReturnType<typeof engine> | null>(null)
@@ -151,12 +177,18 @@ export const Workspace = memo(function Workspace({
   useLayoutEffect(() => {
     const api = scene.current
     if (!api) return
-    api.draw(view, showShell ? shell : undefined, dark, layers)
+    api.draw(view, showShell ? shell : undefined, dark, layers, pose)
     const arr: Marker[] = []
     const add = (p: Point | undefined, kind: Marker['kind']) => {
       if (!p || p.side !== view.side) return
       const { x, y } = api.project(p)
       arr.push({ ...p, u: x, v: y, kind })
+    }
+    if (pose && Math.abs(pose.y - orientation(view).y) > 0.1) {
+      // Never display the next face's targets on the back of the board.
+      setMarks([])
+      highlight(undefined)
+      return
     }
     if (find) add(find, 'find')
     else {
@@ -165,7 +197,7 @@ export const Workspace = memo(function Workspace({
     }
     setMarks(arr)
     highlight(undefined)
-  }, [board, view, size, step, find, shell, dark, layers, showShell])
+  }, [board, view, size, step, find, shell, dark, layers, showShell, pose])
   useEffect(() => {
     const arr = find ? [find] : [step?.point, step?.ground]
     warn(
@@ -182,7 +214,7 @@ export const Workspace = memo(function Workspace({
   const flip = () => {
     cancel()
     magnify(false)
-    set(defaultView(view.side === 'top' ? 'bottom' : 'top', flat))
+    rotate(defaultView(view.side === 'top' ? 'bottom' : 'top', flat))
   }
   useEffect(() => {
     if (shell) {
@@ -224,6 +256,7 @@ export const Workspace = memo(function Workspace({
     slide(close ? detailView(board, target, w, h, flat) : defaultView(target.side, flat))
   }
   useEffect(() => {
+    cancel()
     if (find) setNet(false)
     highlight(undefined)
     if (!target) {
@@ -231,7 +264,7 @@ export const Workspace = memo(function Workspace({
       set(defaultView())
     } else if (!w || !h) set(defaultView(target.side, flat))
     else centerPoint(!!find)
-    return cancel
+    return () => cancelAnimationFrame(frame.current)
   }, [target, board])
   useEffect(() => {
     if (detail && target && w && h) {
@@ -314,7 +347,7 @@ export const Workspace = memo(function Workspace({
               className={!flat && !net ? 'chosen' : ''}
               onClick={() => {
                 setNet(false)
-                set({ ...view, flat: false })
+                rotate({ ...view, flat: false })
               }}
             >
               3D
@@ -324,7 +357,7 @@ export const Workspace = memo(function Workspace({
               className={flat && !net ? 'chosen' : ''}
               onClick={() => {
                 setNet(false)
-                set({ ...view, flat: true })
+                rotate({ ...view, flat: true })
               }}
             >
               2D

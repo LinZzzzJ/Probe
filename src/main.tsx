@@ -100,6 +100,7 @@ import { Roster } from './Roster'
 import { Bench } from './Bench'
 import { selectProject } from './usage'
 import { Pilot } from './Pilot'
+import './space.css'
 type Panel =
   | 'home'
   | 'bench'

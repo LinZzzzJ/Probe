@@ -10,7 +10,7 @@ function drawSide(b: Board, side: Side, layers: BoardLayers) {
   const tex = new T.CanvasTexture(canvas)
   tex.colorSpace = T.SRGBColorSpace
   tex.anisotropy = 8
-  const skin = new T.MeshBasicMaterial({ map: tex })
+  const skin = new T.MeshStandardMaterial({ map: tex, roughness: 0.65, metalness: 0.05 })
   const paths = new T.Shape()
   const r = b.demo ? 2.6 : Math.min(W, H) * 0.012
   paths.moveTo(r, 0)
@@ -144,6 +144,9 @@ export function detailView(board: Board, p: Point, w: number, h: number, flat = 
   )
   return { ...target, zoom, dx: -offset.x * scale * zoom, dy: offset.y * scale * zoom }
 }
+export function orientation(v: View) {
+  return { x: v.flat ? 0 : v.tilt, y: v.side === 'bottom' ? Math.PI : 0, z: v.flat ? 0 : v.roll }
+}
 export function engine(host: HTMLDivElement, b: Board) {
   const canvas = document.createElement('canvas')
   const webgl = canvas.getContext('webgl2', { alpha: true, antialias: true })
@@ -169,7 +172,8 @@ export function engine(host: HTMLDivElement, b: Board) {
     render.setPixelRatio(Math.min(2, devicePixelRatio))
   }
   host.appendChild(canvas)
-  let width = 0,
+  let bleed = 0,
+    width = 0,
     height = 0,
     ratio = 1,
     state = defaultView()
@@ -179,7 +183,7 @@ export function engine(host: HTMLDivElement, b: Board) {
     return { x: width / 2 + ratio * v.x, y: height / 2 - ratio * v.y }
   }
   let activeLayers = defaultLayers
-  function draw(view: View, model?: T.Group, dark = false, layers = defaultLayers) {
+  function draw(view: View, model?: T.Group, dark = false, layers = defaultLayers, pose = orientation(view)) {
     if (activeLayers !== layers) {
       if (!render) {
         delete textures.top
@@ -195,17 +199,23 @@ export function engine(host: HTMLDivElement, b: Board) {
       }
       activeLayers = layers
     }
-    sky.intensity = dark ? 1.55 : 2.2
-    light.intensity = dark ? 2.55 : 2.2
+    sky.intensity = dark ? 1.68 : 1.95
+    light.intensity = dark ? 2.35 : 2.08
     state = view
     const w = host.clientWidth,
       h = host.clientHeight
     if (w <= 0 || h <= 0) return
-    if (w !== width || h !== height) {
+    // Overscan behind floating panes; keep picking, projections and fitting in workspace coordinates.
+    const gutter = render && innerWidth > 680 ? Math.max(0, Math.ceil((innerWidth - w) / 2)) : 0
+    if (w !== width || h !== height || gutter !== bleed) {
+      bleed = gutter
       width = w
       height = h
-      if (render) render.setSize(w, h, false)
-      else {
+      if (render) {
+        render.setSize(w + 2 * bleed, h, false)
+        canvas.style.width = w + 2 * bleed + 'px'
+        canvas.style.marginLeft = -bleed + 'px'
+      } else {
         canvas.width = w * 2
         canvas.height = h * 2
       }
@@ -219,19 +229,14 @@ export function engine(host: HTMLDivElement, b: Board) {
     if (shell) shell.visible = !plan
     ratio = boardScale(b, w, h) * view.zoom
     const rad = Math.max(1000, b.width * 5, b.height * 5)
-    camera.left = -w / (2 * ratio)
+    camera.left = -(w / 2 + bleed) / ratio
     camera.right = -camera.left
     camera.top = h / (2 * ratio)
     camera.bottom = -camera.top
     camera.position.set(0, 0, rad)
     camera.far = rad * 2
     camera.updateProjectionMatrix()
-    parent.rotation.set(
-      plan ? 0 : view.tilt,
-      view.side === 'bottom' ? Math.PI : 0,
-      plan ? 0 : view.roll,
-      'XZY'
-    )
+    parent.rotation.set(render ? pose.x : 0, pose.y, render ? pose.z : 0, 'XZY')
     parent.position.set(view.dx / ratio, -view.dy / ratio, 0)
     parent.updateMatrixWorld(true)
     if (render) render.render(scene, camera)

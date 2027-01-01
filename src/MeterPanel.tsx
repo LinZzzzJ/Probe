@@ -4,7 +4,7 @@ import { type Step, type DeviceConfig, type RecordEntry, judge, limits, pretty, 
 import { numberLabel, position, readingScale, recentValues, stats } from './instrument'
 import './instrument.css'
 
-function Trend({ values }: { values: number[] }) {
+function Trend({ values, miniature = false }: { values: number[]; miniature?: boolean }) {
   if (values.length < 2) return <small className="noTrend">记录两次后显示趋势</small>
   const low = Math.min(...values),
     span = Math.max(...values) - low
@@ -15,8 +15,26 @@ function Trend({ values }: { values: number[] }) {
     )
     .join('')
   return (
-    <div className="scopeTrace">
-      <svg viewBox="0 0 288 50" preserveAspectRatio="none" aria-label="标量读数趋势">
+    <div
+      title={miniature ? '最近读数趋势 · 纵轴自动缩放' : undefined}
+      className={miniature ? 'scopeTrace miniature' : 'scopeTrace'}
+    >
+      <svg
+        viewBox="0 0 288 50"
+        preserveAspectRatio="none"
+        aria-label={miniature ? '最近读数趋势（纵轴自动缩放）' : '标量读数趋势'}
+      >
+        {miniature && (
+          <>
+            <defs>
+              <linearGradient id="signalWash" x2="0" y2="1">
+                <stop stopColor="currentColor" stopOpacity=".27" />
+                <stop offset="1" stopColor="currentColor" stopOpacity="0" />
+              </linearGradient>
+            </defs>
+            <path d={path + ' L288 50 H0 Z'} fill="url(#signalWash)" />
+          </>
+        )}
         <path
           d={path}
           fill="none"
@@ -26,7 +44,7 @@ function Trend({ values }: { values: number[] }) {
           strokeLinejoin="round"
         />
       </svg>
-      <small>读数趋势 · {values.length} 次</small>
+      {!miniature && <small>读数趋势 · {values.length} 次</small>}
     </div>
   )
 }
@@ -116,6 +134,7 @@ export function Instrument({
       {!compact && (
         <>
           {scope && <Trend values={values} />}
+          {!scope && values.length > 1 && <Trend miniature values={values} />}
           <button className="tolerance" title={'判定范围 · ' + limits(step)} onClick={details}>
             {step.range ? (
               <>
