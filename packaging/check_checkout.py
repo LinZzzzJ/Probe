@@ -22,6 +22,7 @@ def check(folder, python):
     assert not listening(), "Test port 8746 is in use"
     env = os.environ.copy()
     env.pop("PROBE_TEST_PYTHON", None)
+    env["PROBE_TEST_SPACE"] = "1"
     if python:
         env["PROBE_TEST_PYTHON"] = str(python)
     with subprocess.Popen([folder / "Probe.exe", "--smoke"], cwd=folder, env=env,

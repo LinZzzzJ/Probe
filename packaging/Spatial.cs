@@ -12,9 +12,10 @@ sealed class Spatial : IDisposable {
     readonly Process process;
     bool disposed;
 
-    public Spatial(Action<string> receive) {
+    public Spatial(bool verify, Action<string> receive) {
         var script = Path.Combine(LocalSetup.Host, "spatial", "main.py");
         var info = LocalSetup.Command(LocalSetup.Embedded, "-I -B -X utf8 -u \"" + script + "\" --pipe");
+        if (verify) info.Arguments += " --verify";
         info.WorkingDirectory = LocalSetup.Host;
         process = jobs.Launch(info);
         process.OutputDataReceived += (sender, e) => {

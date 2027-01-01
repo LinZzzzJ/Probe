@@ -1372,7 +1372,7 @@ function Workbench({
             aria-label="重播启动动画"
             onClick={() => void launch()}
           >
-            <img src="/probe.svg?v=1.1.0" alt="" />
+            <img src="/probe.svg?v=2.0.0-rc.1" alt="" />
           </button>
           <b>Probe</b>
           <button

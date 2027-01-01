@@ -11,6 +11,7 @@ using Microsoft.Web.WebView2.Core;
 sealed class Workbench : Form
 {
     readonly bool smoke;
+    readonly bool verifySpace;
     readonly WebView2 view = new WebView2();
     readonly Label status = new Label();
     Process server;
@@ -26,6 +27,7 @@ sealed class Workbench : Form
     Workbench(bool test)
     {
         smoke = test;
+        verifySpace = test && Environment.GetEnvironmentVariable("PROBE_TEST_SPACE") == "1";
         Text = "Probe  ·  电路调试工作台";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         BackColor = Color.FromArgb(246,247,249);
@@ -135,7 +137,15 @@ sealed class Workbench : Form
                 if(smoke) {
                     try {
                         for(int i=0;!closing && e.IsSuccess && i<150;i++){
-                            if(await core.ExecuteScriptAsync("!!(window.probeDesktop && document.querySelector('#root main, #root button'))")=="true"){result=0;break;}
+                            if (verifySpace) {
+                                string script = @"(() => {
+                                    const button=document.querySelector('.spatialToggle');
+                                    if (!button || document.querySelector('#root').inert) return false;
+                                    if (!window.testingSpace) {window.testingSpace=true; button.click();}
+                                    return document.querySelector('.item.selected span')?.textContent === '复位信号';
+                                })()";
+                                if (await core.ExecuteScriptAsync(script) == "true") { result=0; break; }
+                            } else if(await core.ExecuteScriptAsync("!!(window.probeDesktop && document.querySelector('#root main, #root button'))")=="true"){result=0;break;}
                             await Task.Delay(100);
                         }
                     } catch(Exception) {result=1;}
@@ -194,7 +204,7 @@ sealed class Workbench : Form
             if (action.StartsWith("space:open:")) {
                 CloseSpace();
                 Spatial source = null;
-                source = new Spatial(reply => {
+                source = new Spatial(verifySpace, reply => {
                     if (closing || !IsHandleCreated) return;
                     try {
                         BeginInvoke(new Action(() => {
@@ -219,10 +229,11 @@ sealed class Workbench : Form
     }
 
     async void Message(object sender,CoreWebView2WebMessageReceivedEventArgs e) {
-        if(smoke||closing||updating||e.Source!=origin||view.CoreWebView2.Source!=origin||server.HasExited)return;
+        if((smoke && !verifySpace)||closing||updating||e.Source!=origin||view.CoreWebView2.Source!=origin||server.HasExited)return;
         string messageText;
         try { messageText=e.TryGetWebMessageAsString(); } catch (ArgumentException) { return; }
         if(messageText.StartsWith("space:")) { SpaceRequest(messageText); return; }
+        if(smoke)return;
         string action=e.WebMessageAsJson;
         try{
             if(action=="\"probe-settings\""){

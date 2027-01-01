@@ -22,7 +22,7 @@ with tempfile.TemporaryDirectory(prefix="ProbeBuild-") as tmp:
     shutil.copyfile(archive,local/"payload.zip")
     shutil.copyfile(ROOT/"public/probe.ico",local/"probe.ico")
     cs=(ROOT/"packaging/Bootstrap.cs").read_text(encoding="utf-8")
-    info='[assembly: AssemblyProduct("Probe")]\n[assembly: AssemblyVersion("'+version+'.0")]\n[assembly: AssemblyInformationalVersion("'+version+'")]\n'
+    info='[assembly: AssemblyProduct("Probe")]\n[assembly: AssemblyVersion("'+version.partition('-')[0]+'.0")]\n[assembly: AssemblyInformationalVersion("'+version+'")]\n'
     cs=cs.replace('static class Bootstrap', info+'static class Bootstrap')
     (local/"Bootstrap.cs").write_text(cs.replace('@DIGEST@',digest).replace('@MANIFEST@',manifest),encoding='utf8')
     compiler=Path(os.environ['WINDIR'])/'Microsoft.NET/Framework64/v4.0.30319/csc.exe'

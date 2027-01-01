@@ -46,6 +46,8 @@ def native_inputs():
 
 
 def desktop(files, version, offline):
+    from qt_runtime import bundle
+    bundle(files, read, dependency, offline)
     files.update(webview(offline))
     for name in native_inputs():
         if read(name) != (CACHE / "native" / Path(name).name).read_bytes():
@@ -101,7 +103,7 @@ def dependency(url, expected, offline):
     else:
         print(f"Downloading {target.name}")
         with urllib.request.urlopen(url, timeout=90) as response:
-            data = response.read(32 * 1024 * 1024)
+            data = response.read(96 * 1024 * 1024)
     if hashlib.sha256(data).hexdigest() != expected:
         raise SystemExit(f"SHA-256 mismatch: {target.name}")
     if not target.exists():

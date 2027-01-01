@@ -13,6 +13,7 @@ HERE = Path(__file__).resolve().parent
 def run():
     parser = argparse.ArgumentParser()
     parser.add_argument("--pipe", action="store_true")
+    parser.add_argument("--verify", action="store_true")
     parser.add_argument("--capture", type=Path)
     parser.add_argument("--example", type=Path)
     args = parser.parse_args()
@@ -56,9 +57,14 @@ def run():
                 self.state.clear()
             self.state.update(patch)
             self.changed.emit()
+            if args.verify and "current" in patch:
+                args.verify = False
+                QTimer.singleShot(800, view.rootObject().verifySelection)
 
         @Slot(str)
         def request(self, command):
+            if command in ("explore", "sequence", "report", "bench", "pilot"):
+                view.lower()
             print(command, flush=True)
 
         def listen(self):

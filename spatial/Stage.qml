@@ -194,7 +194,13 @@ Rectangle {
             }
         }
     }
+    function verifySelection() {
+        if (root.dataSet.point?.ref === "TP3" && root.dataSet.ground?.ref === "TP1"
+            && root.dataSet.steps?.length === 8 && root.dataSet.mode === "模拟")
+            navigator.select(3)
+    }
     Panel {
+        id: navigator
         state: root.dataSet; scene: space; dark: root.night; solid: !!root.dataSet.solid
         ink: root.ink; sub: root.sub
         x: root.clearView ? -width-12 : 18

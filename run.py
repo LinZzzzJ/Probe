@@ -17,7 +17,7 @@ from urllib.parse import urlsplit, unquote
 from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parent
-VERSION = "1.1.0"
+VERSION = "2.0.0-rc.1"
 DESKTOP = Path(os.environ.get("PROBE_DESKTOP_HOME", ROOT)).resolve()
 STATIC = DESKTOP / 'dist'
 if "PROBE_DESKTOP_HOME" in os.environ:
