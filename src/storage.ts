@@ -41,13 +41,15 @@ async function transact<T>(
     t.onabort = () => reject(t.error)
   })
 }
+import { needsSnapshot } from './checkpoint'
 export const recent = async () =>
   (await transact<Project[]>('readonly', (s) => s.getAll()))
-    .filter((p) => !p.id.startsWith('restore:'))
+    .filter((p) => !p.id.startsWith('restore:') && !p.id.startsWith('auto:'))
     .sort((a, b) => b.updated - a.updated)
 export const discard = (id: string) =>
   transact('readwrite', (s) => {
     s.delete('restore:' + id)
+    s.delete('auto:' + id)
     return s.delete(id)
   })
 export const checkpoint = (p: Project) =>
@@ -56,7 +58,30 @@ export const checkpoint = (p: Project) =>
   )
 export const recovery = (id: string) =>
   transact<Project | undefined>('readonly', (s) => s.get('restore:' + id))
-export const save = (p: Project) => transact('readwrite', (s) => s.put({ ...p, updated: Date.now() }))
+export const automatic = (id: string) => transact<Project | undefined>('readonly', (s) => s.get('auto:' + id))
+export async function save(p: Project) {
+  const current = { ...p, updated: Date.now() }
+  try {
+    await transact('readwrite', (s) => {
+      const read = s.get(p.id)
+      read.onsuccess = () => {
+        const prior = read.result
+        if (needsSnapshot(prior, current))
+          s.put({ ...prior, id: 'auto:' + p.id, pending: undefined, updated: current.updated })
+      }
+      return s.put(current)
+    })
+    return true
+  } catch (error) {
+    if (!(error instanceof DOMException) || !['QuotaExceededError', 'AbortError'].includes(error.name))
+      throw error
+    await transact('readwrite', (s) => {
+      s.delete('auto:' + p.id)
+      return s.put(current)
+    })
+    return false
+  }
+}
 export const mechanical = (file: File) => /\.(stl|step|stp)$/i.test(file.name)
 export async function parse(files: File[]): Promise<Project> {
   const mech = files.filter(mechanical)

@@ -417,7 +417,8 @@ function Workbench({
     let active = true
     saved('保存中')
     save(p).then(
-      () => {
+      (backedUp) => {
+        if (active && !backedUp) notify('工程已保存，空间不足，未保留自动副本。')
         if (active) saved('已保存')
       },
       () => {
@@ -436,6 +437,15 @@ function Workbench({
     },
     [shell]
   )
+  useEffect(() => {
+    if (!busy && saveState === '已保存') return
+    function guard(e: BeforeUnloadEvent) {
+      e.preventDefault()
+      e.returnValue = true
+    }
+    window.addEventListener('beforeunload', guard)
+    return () => window.removeEventListener('beforeunload', guard)
+  }, [busy, saveState])
   useEffect(() => {
     if (!toast) return
     const t = setTimeout(() => notify(''), 4200)

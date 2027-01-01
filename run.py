@@ -17,6 +17,7 @@ from urllib.parse import urlsplit, unquote
 from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parent
+VERSION = "3.9.0"
 STATIC = ROOT / 'dist'
 MAX = 48 * 1024 * 1024
 mimetypes.add_type("application/javascript", ".js")
@@ -25,6 +26,9 @@ mimetypes.add_type("application/wasm", ".wasm")
 
 
 def dispatch(path, data):
+    if path == "/api/updates":
+        from server import updates
+        return updates.check(data, VERSION)
     if path == "/api/library":
         from server import library
         return library.read(data)
@@ -114,7 +118,7 @@ class Handler(BaseHTTPRequestHandler):
             from server import instruments
             return self.reply(200, instruments.status())
         if path == "/api/health":
-            return self.reply(200, {"product": "Probe", "version":"3.8.0"})
+            return self.reply(200, {"product": "Probe", "version":VERSION})
         if path == "/favicon.ico":
             path = "/probe.ico"
         if path == "/api/example":

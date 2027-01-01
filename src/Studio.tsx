@@ -10,7 +10,8 @@ import {
   Plus,
   Home,
 } from 'lucide-react'
-import { recent, recovery, checkpoint, type Project } from './storage'
+import { Updates } from './Updates'
+import { recent, automatic, recovery, checkpoint, type Project } from './storage'
 import { setAppearance, preference, type Appearance } from './appearance'
 import type { Board } from './model'
 import './studio.css'
@@ -87,13 +88,17 @@ export function Hub({
     [error, fail] = useState(''),
     [q, query] = useState('')
   const [backup, showBackup] = useState(false),
-    [previous, restore] = useState<Project>()
+    [previous, restore] = useState<Project>(),
+    [auto, restoreAuto] = useState<Project>()
   useEffect(() => {
+    automatic(p.id)
+      .then(restoreAuto)
+      .catch(() => fail('自动恢复点不可用'))
     recovery(p.id)
       .then(restore)
       .catch(() => fail('恢复点不可用'))
   }, [p.id])
-  async function transfer(action: 'save' | 'export' | 'copy' | 'import', file?: File) {
+  async function transfer(action: 'save' | 'export' | 'copy' | 'auto' | 'import', file?: File) {
     wait(true)
     locked(true)
     fail('')
@@ -102,11 +107,12 @@ export function Hub({
         await checkpoint(p)
         restore(await recovery(p.id))
       }
-      if (action === 'copy' && previous)
+      const copy = action === 'auto' ? auto : previous
+      if ((action === 'copy' || action === 'auto') && copy)
         await load({
-          ...previous,
+          ...copy,
           id: crypto.randomUUID(),
-          board: { ...previous.board, name: previous.board.name + ' · 恢复' },
+          board: { ...copy.board, name: copy.board.name + ' · 恢复' },
           pending: undefined,
         })
       if (action === 'export') {
@@ -214,6 +220,11 @@ export function Hub({
             <button disabled={busy} onClick={() => transfer('save')}>
               {previous ? '更新本机恢复点' : '创建本机恢复点'}
             </button>
+            {auto && (
+              <button disabled={busy} onClick={() => transfer('auto')}>
+                恢复上次测量或计划改动前的副本 · {new Date(auto.updated).toLocaleString()}
+              </button>
+            )}
             {previous && (
               <button disabled={busy} onClick={() => transfer('copy')}>
                 恢复副本 · {new Date(previous.updated).toLocaleString()}
@@ -332,6 +343,7 @@ export function Preferences({
           查看发布版本 ↗
         </a>
       </div>
+      <Updates />
       <small>Ctrl K　快速查找　　F　专注模式　　Esc　返回</small>
     </>
   )
