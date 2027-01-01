@@ -112,6 +112,63 @@ def dg5251():
     return BlockPlugin("probe.dg5251", "DG5251", {}, run, lambda address: DG5251(resource_name=address))
 
 
+def group_queries(plugin, draft, rows, send, cancel):
+    """Independent controller-owned sessions. No resource can have two in-flight queries."""
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Lock
+    from detector_gui import bench_blocks
+
+    lanes = {}
+    wire = Lock()
+    faults = []
+    for node, row in zip(draft["graph"]["nodes"], rows, strict=True):
+        p = node["params"]
+        if (
+            node["kind"] != "flow.extension"
+            or p["name"] != bench_blocks.KEY
+            or node["id"] != row["node"]
+            or not row.get("parallel")
+            or row["gate"] is not None
+        ):
+            raise ValueError("未审核的并发测量。")
+        device = plugin.factory(p["address"], p["slot"])
+        lanes.setdefault(p["slot"], []).append((row, p, device))
+
+    def emit(data):
+        with wire:
+            send(data)
+
+    def acquire(lane):
+        try:
+            for row, p, device in lane:
+                if cancel.is_set():
+                    return
+                device.connect()
+                try:
+                    emit({"event": "start", "index": row["index"]})
+                    start = time.perf_counter_ns()
+                    if cancel.is_set():
+                        return
+                    value = plugin.execute(device, p["arguments"], cancel)
+                    elapsed = (time.perf_counter_ns() - start) // 1000
+                    if scalar(value) is None:
+                        raise ValueError("未收到有效的单值读数。")
+                    complete(row, value, elapsed, emit)
+                finally:
+                    device.disconnect()
+        except Exception as exc:
+            with wire:
+                if not cancel.is_set():
+                    faults.append(str(exc)[:400] or "并发查询失败")
+                cancel.set()
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        list(pool.map(acquire, lanes.values()))
+    if faults:
+        return {"status": "error", "message": faults[0]}
+    return {"status": "stopped" if cancel.is_set() else "success"}
+
+
 def execute(draft, rows, send, cancel):
     from detector_gui import bench_blocks, native_operations, runtime
     from detector_gui import experiment_model as exp
@@ -171,8 +228,12 @@ def execute(draft, rows, send, cancel):
             "probe.dg5251": dg5251(),
         }
         send({"event": "ready", "folder": str(directory)})
-        engine = exp.ExperimentExecutor(draft, devices=connected, emit=event, cancel_event=cancel)
-        answer = engine.run()
+        if rows[0].get("parallel"):
+            answer = group_queries(connected["_blocks"][bench_blocks.KEY], draft, rows, send, cancel)
+            answer["error"] = answer.get("message")
+        else:
+            engine = exp.ExperimentExecutor(draft, devices=connected, emit=event, cancel_event=cancel)
+            answer = engine.run()
         result = {
             "status": answer["status"],
             "message": (answer.get("error") or " ".join(answer.get("cleanup_errors", [])))[:600],

@@ -12,6 +12,8 @@ from bench_sdk import NATIVE
 def export_file(plan, catalog):
     from detector_gui import experiment_model as exp
 
+    if plan.get("parallel"):
+        raise ValueError("顺序文件无法保留并发语义。")
     if any(s.get("gate") is not None or s["op"].startswith("dg5251.") for s in plan["steps"]):
         raise ValueError("openEXP 实验无法保留 Probe 的停止区间或 DG5251 专用扩展。请改用 Probe 方案。")
     data, _ = script(plan, catalog, False, enforce=False)

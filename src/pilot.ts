@@ -28,7 +28,7 @@ export type Reading = {
   value: number
   at: number
 }
-export type Turn = { entry: RecordEntry; readings: Reading[]; job?: string }
+export type Turn = { parallel?: boolean; entry: RecordEntry; readings: Reading[]; job?: string }
 export type Route = { state: 'ready' | 'hold' | 'verify'; reason: string; allowed: number[] }
 export type Rig = { meter: string; scope: string; source: string; scopeChannel: number; powerChannel: number }
 export const blankRig: Rig = { meter: '', scope: '', source: '', scopeChannel: 1, powerChannel: 1 }
@@ -224,6 +224,7 @@ export function packet(p: Project, goal: string, history: Turn[], route: Route, 
     id: 'E' + (history.length - Math.min(20, history.length) + i + 1),
     text: [
       sources[t.entry.mode],
+      t.parallel ? '软件并发 · 非硬件同步' : '顺序采集',
       t.entry.when,
       stepTitle(t.entry.step),
       pointName(t.entry.step.point),
@@ -242,7 +243,9 @@ export function packet(p: Project, goal: string, history: Turn[], route: Route, 
             ' ' +
             x.value +
             ' ' +
-            x.unit
+            x.unit +
+            ' @' +
+            x.at
         )
         .join(' / '),
     ]

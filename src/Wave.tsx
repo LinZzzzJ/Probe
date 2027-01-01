@@ -1,3 +1,4 @@
+import { spectrum } from './spectrum'
 import { useMemo, useState } from 'react'
 import { api, pointName } from './model'
 import { analyze, parseTrace, envelope, fmt, type Trace } from './signal'
@@ -34,8 +35,10 @@ function Plot({
   }, [w, threshold, baud])
   const nearby = neighbors(p, w)
   const other = refTrace && refTrace !== w ? analyze(refTrace) : undefined
+  const fft = useMemo(() => spectrum(w), [w])
   function analyzeEvents() {
     const extra = [
+      ...(fft ? [fft.note + '。仅离散频点，不证明基频或噪声源。'] : []),
       '去均值 RMS ' +
         fmt(pulses.ac) +
         ' V，周期信号中点以上时间占比 ' +
@@ -202,6 +205,28 @@ function Plot({
         ))}
       </div>
       <small>{w.notes} · 全部样本统计</small>
+      {fft ? (
+        <details className="frequencyPlot">
+          <summary>
+            频谱　{fft.top ? fmt(fft.peakHz) + ' Hz · ' + fmt(fft.top) + ' Vpk' : '未见交流分量'}
+          </summary>
+          <svg
+            role="img"
+            aria-label="单边幅度谱"
+            viewBox={'0 0 ' + fft.bars.length + ' 100'}
+            preserveAspectRatio="none"
+          >
+            <path d={fft.path} stroke="currentColor" fill="none" strokeWidth={1} />
+          </svg>
+          <div className="between">
+            <small>0 Hz</small>
+            <small>{fmt(fft.nyquist)} Hz</small>
+          </div>
+          <small>{fft.note}。幅值按窗增益修正，非整周期可能泄漏。最强频点不一定是基频。</small>
+        </details>
+      ) : (
+        <small>频谱需要至少 64 个等间隔采样点</small>
+      )}
       <div className="flowBar">
         <b>去均值 RMS　{fmt(pulses.ac)} V</b>
         <span>中点以上时间 {pulses.high === undefined ? '周期未确认' : fmt(pulses.high) + '%'}</span>

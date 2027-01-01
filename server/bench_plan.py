@@ -109,6 +109,16 @@ def script(plan, catalog, demo, *, enforce=True):
         or len(slots) > 32
     ):
         raise ValueError("每轮需 1 至 128 步，最多 32 台仪器。")
+    parallel = plan.get("parallel", False)
+    if not isinstance(parallel, bool) or (
+        parallel
+        and (
+            plan.get("guided") is not True
+            or not 2 <= len({s["slot"] for s in steps}) <= 3
+            or any(s.get("gate") is not None for s in steps)
+        )
+    ):
+        raise ValueError("并发模式仅限两到三台有独立地址的引导测量，不支持顺序停止条件。")
     slotmap = {s["id"]: s for s in slots}
     if len(slotmap) != len(slots) or len({s["id"] for s in steps}) != len(steps):
         raise ValueError("设备或步骤编号重复。")
@@ -226,6 +236,7 @@ def script(plan, catalog, demo, *, enforce=True):
                 raise ValueError("停止条件应为有效的上下限区间。")
             rows.append(
                 {
+                    **({"parallel": True} if parallel else {}),
                     "index": i,
                     "node": node["id"],
                     "model": model,

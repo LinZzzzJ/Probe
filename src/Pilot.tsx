@@ -75,6 +75,7 @@ export function Pilot({ p, config, lock, link, save }: Props) {
   const [input, type] = useState(''),
     [pending, busy] = useState(''),
     [verified, mark] = useState(false)
+  const [parallel, concurrent] = useState(false)
   const [rig, assign] = useState(blankRig),
     [lib, install] = useState<Catalog>(),
     [job, track] = useState<Job>(),
@@ -147,6 +148,7 @@ export function Pilot({ p, config, lock, link, save }: Props) {
         if (demo || !actualPoint(p, s) || !s.range) throw Error('先在工程内确认测点、参考端与判据。')
         if (live && !preview) {
           const plan = pilotPlan(s, slots, lib?.devices || [], rig)
+          if (parallel && plan.slots.length > 1) plan.parallel = true
           stage({ plan, preview: await api<Preview>('bench', { action: 'preview', mode: 'live', plan }) })
           mark(false)
           return
@@ -156,7 +158,7 @@ export function Pilot({ p, config, lock, link, save }: Props) {
           const { plan, preview: ticket } = preview
           reset()
           const result = await runConfirmed(plan, ticket, risk, track)
-          sample = turn(s, mode, readings(result, s), result.job.job)
+          sample = { ...turn(s, mode, readings(result, s), result.job.job), parallel: plan.parallel }
         } else {
           if (live || !/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(input.trim()))
             throw Error('请填写数值，单位见输入框。')
@@ -375,6 +377,14 @@ export function Pilot({ p, config, lock, link, save }: Props) {
                     {prev.entry.verdict} · E{history.length}
                   </strong>
                 </div>
+                {prev.readings.length > 1 && (
+                  <small>
+                    {prev.parallel ? '并发' : '顺序'} · 返回相差{' '}
+                    {Math.max(...prev.readings.map((t) => t.at)) -
+                      Math.min(...prev.readings.map((t) => t.at))}{' '}
+                    ms · 非同步
+                  </small>
+                )}
                 <div className="pMeters">
                   {prev.readings.map((x, i) => (
                     <div key={i}>
@@ -442,6 +452,19 @@ export function Pilot({ p, config, lock, link, save }: Props) {
                   {(scope || (s.quantity === 'dc_voltage' && rail(s.point.net))) &&
                     select('scope', '示波器', !scope)}
                   {s.quantity === 'dc_voltage' && rail(s.point.net) && select('source', '直流电源', true)}
+                  {s.quantity === 'dc_voltage' && rail(s.point.net) && (rig.scope || rig.source) && (
+                    <label className="pCheck">
+                      <input
+                        type="checkbox"
+                        checked={parallel}
+                        onChange={(e) => {
+                          concurrent(e.target.checked)
+                          reset()
+                        }}
+                      />
+                      跨仪器并发 · 非硬件同步
+                    </label>
+                  )}
                   {!slots.length && (
                     <button className="link" onClick={() => link('bench')}>
                       先添加仪器
@@ -496,6 +519,9 @@ export function Pilot({ p, config, lock, link, save }: Props) {
                 {pending || (demo ? '模拟测量' : !live ? '记录读数' : preview ? '确认并采集' : '预览联动')}
                 <ArrowRight size={17} />
               </button>
+              {job?.status === 'running' && (
+                <small>已返回 {job.events.filter((e) => e.event === 'complete').length} 项</small>
+              )}
               {job?.status === 'running' && (
                 <button
                   className="link"

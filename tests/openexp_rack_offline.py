@@ -70,7 +70,7 @@ for stop in ("capture.wait", "capture.stop"):
     script(example(("UDP Capture", "capture.start"), ("UDP Capture", stop)), lib, True)
 import os
 import tempfile
-from threading import Event
+from threading import Event, Barrier
 from unittest.mock import patch
 
 from instrument_control.instruments import base
@@ -86,7 +86,7 @@ events = []
 class Stub:
     def __init__(self, addr, *args, **kwargs):
         self.is_open = False
-        self.model = "DM3068" if "::0::" in addr else "DS1054Z"
+        self.model = "DM3068" if "::0::" in addr else ("DP832" if "::3::" in addr else "DS1054Z")
 
     def open(self):
         self.is_open = True
@@ -100,11 +100,14 @@ class Stub:
         events.append(cmd)
         if cmd == b"*IDN?\n":
             return ("RIGOL," + self.model + ",test,offline").encode()
+        if rendezvous and b"MEAS" in cmd and b"CURR" not in cmd:
+            rendezvous.wait(timeout=3)
         return b"DCV" if cmd == b":FUNC?\n" else b"3.3"
 
 
 plan = example(("DM3068", "measure_voltage"), ("DS1054Z", "measure_vpp"))
 origin = os.getcwd()
+rendezvous = None
 
 
 def run(plan):
@@ -192,3 +195,40 @@ for unsafe in [
         pass
     else:
         raise AssertionError("invalid guided operation")
+
+events.clear()
+parallel = dict(
+    example(("DM3068", "measure_voltage"), ("DS1054Z", "measure_vpp")), guided=True, parallel=True
+)
+rendezvous = Barrier(2)
+result = run(parallel)
+rendezvous = None
+assert result["status"] == "success", (result, events)
+assert events.count("close") == 2
+assert sorted(e["index"] for e in events if isinstance(e, dict) and e.get("value") == 3.3) == [0, 1]
+for invalid in [dict(parallel, guided=False), dict(parallel, steps=parallel["steps"][:1])]:
+    try:
+        script(invalid, lib, False)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("no unchecked parallel jobs")
+
+events.clear()
+triple = dict(
+    example(
+        ("DM3068", "measure_voltage"),
+        ("DS1054Z", "measure_vpp"),
+        ("DP832", "measure_voltage"),
+        ("DP832", "measure_current"),
+    ),
+    guided=True,
+    parallel=True,
+)
+rendezvous = Barrier(3)
+result = run(triple)
+rendezvous = None
+assert result["status"] == "success", (result, events)
+assert events.count("close") == 3
+assert sorted(e["index"] for e in events if isinstance(e, dict) and e.get("value") == 3.3) == [0, 1, 2, 3]
+assert events.index(b"MEAS:VOLT? CH1\n") < events.index(b"MEAS:CURR? CH1\n")
