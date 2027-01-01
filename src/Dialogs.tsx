@@ -123,7 +123,7 @@ export function DeviceDialog({
       </div>
       {d.mode === 'demo' ? (
         <>
-          <p>示例数据仅用于体验调试流程。切换到真实工程后，模拟仪表将停用。</p>
+          <p>模拟数据仅用于示例板。</p>
           <label>
             模拟场景
             <select
@@ -136,7 +136,7 @@ export function DeviceDialog({
           </label>
         </>
       ) : d.mode === 'manual' ? (
-        <p>使用独立仪表测量，在工作台输入读数与设计标准比较。记录会注明手动来源。</p>
+        <p>输入实测值，记录标注为手动。</p>
       ) : (
         <>
           <p className="between">
@@ -179,8 +179,8 @@ export function DeviceDialog({
             />
           </label>
           <p>
-            {chosen?.kind === 'scope' && '示波器读取现有标量。请确认采集已更新，已停止的波形可能是旧数据。'}
-            由本机 openEXP 执行单次读取。保存配置不会连接设备。请先释放其他程序对仪表的占用。
+            {chosen?.kind === 'scope' && '示波器仅返回标量，停采时可能读到旧值。'}
+            保存时不连接。读取前请释放仪器占用。
           </p>
         </>
       )}
@@ -199,7 +199,7 @@ export function DeviceDialog({
           })
         }
       >
-        应用设置
+        应用
       </button>
     </>
   )
@@ -299,7 +299,7 @@ export function AiDialog({
               autoComplete="off"
               disabled={busy}
               value={a.model}
-              placeholder="填写服务商提供的模型 ID"
+              placeholder="模型 ID"
               onChange={(e) => update({ model: e.target.value })}
             />
           </label>
@@ -314,9 +314,7 @@ export function AiDialog({
               onChange={(e) => update({ apiKey: e.target.value })}
             />
           </label>
-          <p>
-            密钥仅在本次窗口内存中使用。测试连接会发送一条简短请求，可能产生费用。支持本机 HTTP 和远程 HTTPS。
-          </p>
+          <p>密钥仅本窗口有效。支持本机 HTTP 和远程 HTTPS，测试连接可能计费。</p>
         </>
       ) : (
         <>
@@ -442,10 +440,8 @@ export function ImportDialog({
         onClick={() => file.current?.click()}
       >
         <FileUp size={28} />
-        <b>{files.length ? files.length + ' 份文件已选择' : '选择或拖放工程文件'}</b>
-        <span>
-          {files.length ? files.map((f) => f.name).join('、') : '可多选 PCB、原理图与 STEP / STL 结构文件'}
-        </span>
+        <b>{files.length ? files.length + ' 个文件' : '选择或拖入文件'}</b>
+        <span>{files.length ? files.map((f) => f.name).join('、') : 'PCB、原理图、STEP 或 STL，可多选'}</span>
       </button>
       <p>
         KiCad · 嘉立创 EDA · Altium Designer · CircuitStudio 兼容板文件 · IPC-2581。电路文件合计不超过 32
@@ -491,7 +487,7 @@ export function ImportDialog({
       </div>
       <button disabled={busy} className="link" onClick={reset}>
         <Plus size={16} />
-        新建 STM32 示例工程
+        新建 STM32 示例
       </button>
     </>
   )
@@ -522,7 +518,7 @@ export function MechanicalDialog({
   return (
     <>
       <label>
-        机械模型 · STEP / STP / STL
+        模型 · STEP / STP / STL
         <input
           type="file"
           accept=".step,.stp,.stl"
@@ -534,10 +530,7 @@ export function MechanicalDialog({
           }}
         />
       </label>
-      <p>
-        {f?.name || '尚未加载'} · 默认将包围盒中心与板中心对齐，可沿 X、Y、Z 偏移或绕 Z 轴旋转。请在 3D
-        视图核对位置。
-      </p>
+      <p>{f?.name || '尚未加载'} · 模型默认居中，请在 3D 视图核对位置。</p>
       <div className="two">
         {(['x', 'y', 'z', 'angle'] as const).map((k) => (
           <label key={k}>
@@ -559,7 +552,7 @@ export function MechanicalDialog({
           </button>
         )}
         <button className="primary" disabled={!f || busy} onClick={() => accept(f)}>
-          {busy ? '正在解析…' : '应用到板卡'}
+          {busy ? '正在解析…' : '应用'}
         </button>
       </footer>
     </>
@@ -697,7 +690,7 @@ export function Editor({
           onChange={(e) => instruct(e.target.value)}
         />
       </label>
-      <p>信号与参考端请选择不同网络。上下限都留空时仅记录读数。</p>
+      <p>两端需选不同网络。留空上下限则仅记录。</p>
       <button
         className="primary"
         disabled={!ok}
@@ -726,7 +719,7 @@ export function Report({ session, go }: { session: Session; go: (i: number) => v
   return (
     <>
       <h3>{board.name}</h3>
-      <p>{board.format} · 按当前步骤的最新记录统计。下方保留全部复测与旧版数据。</p>
+      <p>{board.format} · 按最新读数统计，下方列出全部记录。</p>
       <div className="summary">
         {['通过', '异常', '待确认', '未测'].map((label) => (
           <div key={label}>
@@ -736,7 +729,7 @@ export function Report({ session, go }: { session: Session; go: (i: number) => v
         ))}
       </div>
       <div className="rows">
-        {!h.length && <p>尚未记录测量。</p>}
+        {!h.length && <p>暂无记录</p>}
         {[...h].reverse().map((r, i) => (
           <button
             key={i}
@@ -810,7 +803,7 @@ export function Explore({ board, locate }: { board: Board; locate: (p: Point) =>
       </div>
       <input placeholder="搜索元件、位号或网络" value={q} onChange={(e) => search(e.target.value)} />
       <div className="rows">
-        {!results.length && <p>没有匹配的 PCB 元件。</p>}
+        {!results.length && <p>无匹配元件</p>}
         {results.slice(0, 300).map((c, i) => (
           <button className="row" key={i} onClick={() => locate(componentLocation(c))}>
             <b>{c.ref}</b>

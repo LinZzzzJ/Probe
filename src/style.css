@@ -16,7 +16,7 @@
   font-size: 14px;
   font-synthesis: none;
   -webkit-font-smoothing: antialiased;
-  --gap: clamp(20px, 2.12vw, 36px);
+  --gap: clamp(18px, 1.55vw, 28px);
 }
 body {
   margin: 0;
@@ -138,43 +138,42 @@ nav,
   justify-content: space-between;
 }
 .bar {
-  height: 70px;
-  padding: 0 26px;
+  height: 56px;
   flex: none;
-  border-bottom: 1px solid var(--line);
+  padding: 0 17px;
   background: var(--surface);
-  justify-content: space-between;
-  position: relative;
-  z-index: 10;
+  border-bottom: 1px solid var(--line);
   gap: 14px;
+  z-index: 10;
+  justify-content: space-between;
 }
-.brand {
-  gap: 10px;
-  min-width: 0;
+.brand,
+.extra {
   flex: 1;
+  min-width: 0;
+  gap: 8px;
 }
 .brand-mark {
   flex: none;
 }
 .brand img {
-  width: 34px;
-  height: 34px;
+  width: 29px;
+  height: 29px;
 }
 .brand > b {
-  font-size: 24px;
-  letter-spacing: -1.25px;
-  font-weight: 690;
-  font-family: Inter, 'Segoe UI', Arial, sans-serif;
+  font: 680 21px/1.2 var(--numbers);
+  letter-spacing: -1px;
+  margin-right: 4px;
 }
-.brand em {
-  margin: 0 9px;
-  height: 22px;
+.brand em,
+.extra em {
+  margin: 0 4px;
 }
 .project {
-  gap: 8px;
   min-width: 0;
-  font-weight: 560;
-  letter-spacing: 0.05px;
+  font-size: 13px;
+  font-weight: 550;
+  gap: 6px;
 }
 .project span,
 .item span,
@@ -194,29 +193,35 @@ nav,
   font-size: 11px;
 }
 .project svg,
-.extra > button:last-child {
+.bar .extra button,
+.foldLeft,
+.hamb,
+nav button {
   color: var(--muted);
 }
 nav {
   justify-content: center;
+  gap: 4px;
+}
+.bar button:not(.brand-mark, .project) {
+  height: 32px;
+  padding: 0 8px;
   gap: 6px;
-}
-nav button {
-  height: 37px;
-  padding: 0 16px;
-  color: var(--text);
   white-space: nowrap;
+  font-size: 13px;
+  border-radius: 8px;
   font-weight: 500;
-  gap: 7px;
-  border-radius: 10px;
 }
-nav button:hover,
-.extra button:hover {
-  background: var(--light);
+.bar nav button {
+  padding-inline: 14px !important;
 }
 nav svg {
-  width: 17px;
-  height: 17px;
+  width: 16px;
+  height: 16px;
+}
+.bar button:not(.brand-mark, .project):hover {
+  background: var(--light);
+  color: var(--ink);
 }
 nav .active,
 nav .active:hover,
@@ -227,40 +232,74 @@ nav .active:hover,
   font-weight: 600;
 }
 .extra {
-  flex: 1;
   justify-content: flex-end;
-  gap: 12px;
-  white-space: nowrap;
-}
-.extra button {
-  font-weight: 500;
-  padding: 8px 6px;
-  font-size: 13px;
-}
-.mode {
-  gap: 7px;
-  color: var(--text);
-}
-.mode i {
-  background: #26bf81;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  box-shadow: 0 0 0 3px #1bc08017;
-}
-.mode i.amber {
-  background: #dc931f;
-  box-shadow: 0 0 0 3px #cc931f22;
-}
-.extra .assistant {
-  color: var(--blue);
-  gap: 6px;
+  gap: 3px;
 }
 .layout {
+  --list: clamp(198px, 15.5vw, 246px);
+  --guide: clamp(296px, 22.4vw, 372px);
   display: grid;
-  grid-template-columns: clamp(218px, 17.8vw, 300px) minmax(0, 1fr) clamp(320px, 25.6vw, 426px);
-  flex: 1;
+  grid-template-columns: var(--list) minmax(0, 1fr) var(--guide);
   min-height: 0;
+  flex: 1;
+}
+.layout.hideGuide {
+  --guide: 0px;
+}
+.hideGuide .right {
+  display: none;
+}
+@media (min-width: 1011px) {
+  .layout.hideList {
+    grid-template-columns: minmax(0, 1fr) var(--guide);
+  }
+  .hideList .left {
+    display: none;
+  }
+}
+.statusbar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex: none;
+  height: 30px;
+  border-top: 1px solid var(--line);
+  padding: 0 20px;
+  color: var(--muted);
+  background: var(--surface);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.statusbar em {
+  height: 12px;
+}
+.statusBoard {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.statusbar .mode {
+  height: 100%;
+  gap: 7px;
+  color: var(--text);
+  font-weight: 550;
+}
+.statusbar i {
+  height: 7px;
+  width: 7px;
+  background: var(--muted);
+  border-radius: 50%;
+}
+.statusbar .sim {
+  background: #d69b28;
+}
+.statusbar .configured {
+  background: var(--blue);
+}
+.saveState {
+  margin-left: auto;
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
 }
 .left,
 .right {
@@ -274,30 +313,33 @@ nav .active:hover,
   border-right: 1px solid var(--line);
 }
 .progress {
-  padding: 31px 24px 26px;
+  padding: 22px 18px 12px;
 }
 .progress h2 {
-  font-size: 18px;
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.progress h2 span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 .progress button,
 .stepNum button {
-  color: var(--subtle);
-}
-.count {
-  font-size: 13px;
   color: var(--muted);
-  margin: 20px 0 10px;
-}
-.count b {
-  color: var(--blue);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
+  height: 26px;
+  width: 26px;
+  flex: none;
 }
 .rail {
-  height: 5px;
-  border-radius: 5px;
-  background: var(--control);
+  height: 3px;
+  border-radius: 4px;
   overflow: hidden;
+  background: var(--control);
+  margin-top: 13px;
 }
 .rail i {
   display: block;
@@ -309,14 +351,14 @@ nav .active:hover,
 .stepList {
   overflow: auto;
   flex: 1;
-  padding: 0 13px 12px;
+  padding: 0 10px 12px;
 }
 .stepList > p {
   padding: 0 12px;
   font-size: 13px;
 }
 .group + .group {
-  margin-top: 18px;
+  margin-top: 14px;
 }
 .group .section,
 .item {
@@ -339,10 +381,10 @@ nav .active:hover,
   stroke-width: 2.25;
 }
 .item {
-  font-size: 14px;
-  gap: 12px;
-  padding: 0 14px;
-  height: 46px;
+  font-size: 13px;
+  gap: 9px;
+  padding: 0 10px;
+  height: 40px;
   color: var(--text);
   margin-bottom: 2px;
   border-radius: 10px;
@@ -359,8 +401,8 @@ nav .active:hover,
 .item i {
   display: grid;
   place-items: center;
-  width: 21px;
-  height: 21px;
+  width: 18px;
+  height: 18px;
   color: var(--subtle);
   border: 1.3px solid var(--stroke);
   border-radius: 50%;
@@ -380,7 +422,7 @@ nav .active:hover,
   font-weight: 600;
 }
 .item.selected i {
-  background: var(--blue);
+  background: var(--action);
   border-color: transparent;
   color: white;
 }
@@ -403,8 +445,9 @@ nav .active:hover,
   border-color: var(--warn-bg);
 }
 .sideFoot {
-  margin: 0 18px;
-  padding: 19px 0;
+  margin: 0 12px;
+  padding: 12px 0;
+  font-size: 13px;
   gap: 8px;
   justify-content: space-between;
   border-top: 1px solid var(--line);
@@ -672,26 +715,19 @@ nav .active:hover,
   flex: 1;
 }
 .stepNum {
-  color: var(--blue);
-  font-weight: 600;
-  font-size: 13px;
-  letter-spacing: 0.25px;
-}
-.stepNum i {
-  color: var(--subtle);
-  font-weight: 450;
-  font-style: normal;
+  gap: 6px;
 }
 h1 {
-  font-size: clamp(22px, 1.78vw, 30px);
-  line-height: 1.36;
-  margin: 13px 0 8px;
-  letter-spacing: -0.7px;
+  font-size: clamp(20px, 1.54vw, 26px);
+  font-weight: 630;
+  letter-spacing: -0.55px;
+  line-height: 1.35;
   overflow-wrap: anywhere;
 }
 .note {
-  font-size: 13.5px;
-  min-height: 24px;
+  font-size: 13px;
+  line-height: 1.6;
+  margin-top: 6px;
 }
 .spec,
 .probes {
@@ -706,7 +742,7 @@ h1 {
   padding: 10px 0;
   justify-content: start;
   gap: 9px;
-  font-size: 13.5px;
+  font-size: 13px;
   white-space: nowrap;
 }
 .spec svg {
@@ -760,11 +796,9 @@ h1 {
   max-width: 39%;
 }
 .readout {
-  margin-top: 18px;
-  padding: 18px 18px 12px;
-  background: var(--light);
-  border-radius: 16px;
-  border: 1px solid var(--pale);
+  margin-top: 22px;
+  padding: 20px 0 0;
+  border-top: 1px solid var(--line);
 }
 .readingTitle {
   font-size: 13px;
@@ -801,7 +835,7 @@ h1 {
 }
 .value strong,
 .value input {
-  font-size: clamp(38px, 3.1vw, 54px);
+  font-size: clamp(42px, 3.65vw, 60px);
   font-weight: 610;
   line-height: 1.15;
   letter-spacing: -1.8px;
@@ -855,7 +889,7 @@ h1 {
 }
 .actions .primary {
   height: 48px;
-  font-size: 15px;
+  font-size: 14px;
   gap: 10px;
   border-radius: 12px;
 }
@@ -1197,162 +1231,106 @@ summary {
   color: var(--blue);
 }
 @media (max-height: 830px) {
-  .bar {
-    height: 62px;
-  }
   .guide {
-    padding-top: 23px;
+    padding-block: 18px 10px;
   }
-  .spec {
-    margin-top: 17px;
-    padding-top: 11px;
-  }
+  .readout,
+  .spec,
   .probes {
-    margin-top: 9px;
-    padding-top: 17px;
+    margin-top: 14px;
+    padding-top: 13px;
   }
   .spec button,
   .probes button {
-    padding: 8px 0;
+    padding-block: 8px;
   }
   .probes h3 {
-    margin-bottom: 6px;
-  }
-  .readout {
-    margin-top: 14px;
-    padding: 14px 15px 10px;
+    margin-bottom: 4px;
   }
   .wave {
-    height: 39px;
+    height: 40px;
   }
   .actions {
-    margin-bottom: 16px;
-  }
-  .progress {
-    padding-top: 24px;
-    padding-bottom: 19px;
-  }
-  .group + .group {
-    margin-top: 12px;
-  }
-  .item {
-    height: 41px;
-  }
-  .sideFoot {
-    padding: 12px 0;
-  }
-}
-@media (max-height: 740px) {
-  .guide {
-    padding-top: 18px;
-    padding-bottom: 8px;
-  }
-  .note {
-    font-size: 13px;
-  }
-  h1 {
-    font-size: 22px;
-    margin: 8px 0 5px;
-  }
-  .spec,
-  .probes {
-    padding-top: 10px;
-    margin-top: 10px;
-  }
-  .readout {
-    margin-top: 9px;
-  }
-  .value {
-    margin: 4px 0;
-  }
-  .value strong {
-    font-size: 34px;
-  }
-  .actions .primary {
-    height: 43px;
+    margin-bottom: 14px;
   }
   .actionFoot {
-    margin-top: 6px;
-  }
-  .item {
-    height: 37px;
-  }
-  .section {
-    padding-block: 5px;
+    margin-top: 5px;
   }
   .progress {
-    padding-bottom: 14px;
-  }
-  .count {
-    margin: 12px 0 8px;
+    padding-block: 17px 10px;
   }
   .group + .group {
     margin-top: 8px;
   }
+  .item {
+    height: 36px;
+  }
+  .sideFoot {
+    padding-block: 8px;
+  }
+}
+@media (max-height: 730px) {
+  .item {
+    height: 32px;
+  }
+  .section {
+    padding-block: 5px;
+  }
+  .actions .primary {
+    height: 42px;
+  }
+  .group + .group {
+    margin-top: 5px;
+  }
+  .readout,
+  .spec,
+  .probes {
+    margin-top: 11px;
+    padding-top: 10px;
+  }
 }
 @media (max-width: 1180px) {
   .bar {
-    padding: 0 18px;
+    gap: 8px;
+    padding: 0 12px;
   }
-  .extra {
-    gap: 6px;
-  }
-  .extra .assistant span,
+  .extra span,
   .project small {
     display: none;
   }
-  nav button {
-    padding: 0 12px;
+  .bar nav button {
+    padding-inline: 10px !important;
   }
   .brand {
-    gap: 7px;
-  }
-  .brand em {
-    margin: 0 5px;
+    gap: 5px;
   }
   .layout {
-    grid-template-columns: 206px minmax(0, 1fr) 306px;
-  }
-  .guide {
-    padding-inline: 20px;
-  }
-  .actions {
-    margin-inline: 20px;
-  }
-  .item {
-    gap: 9px;
-    padding-inline: 11px;
-    font-size: 13px;
+    --list: 188px;
+    --guide: 286px;
   }
   .stepList {
-    padding-inline: 9px;
-  }
-  .tag {
-    font-size: 12px;
-  }
-  .progress {
-    padding-inline: 19px;
+    padding-inline: 8px;
   }
   .axis {
-    left: 14px;
-    width: 46px;
-    bottom: 27px;
+    left: 12px;
+    width: 44px;
   }
   .face {
-    left: 16px;
+    left: 15px;
   }
   .topTools {
     right: 10px;
-    gap: 0;
+    gap: 1px;
   }
 }
 @media (max-width: 1010px) {
   .layout {
-    grid-template-columns: minmax(0, 1fr) 310px;
+    grid-template-columns: minmax(0, 1fr) var(--guide);
     position: relative;
   }
   .left,
-  .axis {
+  .axis,
+  .foldLeft {
     display: none;
   }
   .hamb {
@@ -1386,24 +1364,26 @@ summary {
     width: 28px;
     height: 28px;
   }
-  nav button {
-    font-size: 13px;
-    padding: 0 9px;
+  .bar nav button {
+    padding-inline: 8px !important;
   }
 }
-@media (max-width: 800px) {
-  nav button {
+@media (max-width: 860px) {
+  .bar nav button:not(.brand-mark) {
     font-size: 0;
     gap: 0;
+  }
+  .bar button:not(.brand-mark, .project) {
+    padding-inline: 6px;
   }
   .extra em {
     display: none;
   }
   .extra {
-    gap: 2px;
+    gap: 1px;
   }
   .layout {
-    grid-template-columns: minmax(0, 1fr) 285px;
+    --guide: 272px;
   }
   .face {
     font-size: 0;
@@ -1445,11 +1425,19 @@ summary {
   .hamb {
     margin: 0;
   }
-  .extra .mode {
-    font-size: 12px;
+  .foldRight,
+  .sizeLabel {
+    display: none;
   }
-  .extra button {
-    padding: 6px;
+  .hideGuide:not(.focus) .right {
+    display: flex;
+  }
+  .statusbar {
+    padding-inline: 12px;
+    gap: 8px;
+  }
+  .bar nav button {
+    padding-inline: 6px !important;
   }
   .layout {
     display: block;
@@ -1531,6 +1519,7 @@ summary {
 }
 @media print {
   .bar,
+  .statusbar,
   .layout,
   .toast,
   dialog header button,

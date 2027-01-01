@@ -18,7 +18,8 @@ import {
   RefreshCw,
   RotateCcw,
   Settings,
-  Sparkles,
+  MessageSquareText,
+  PanelRight,
   TriangleAlert,
   X,
   Target,
@@ -48,6 +49,7 @@ import {
   padPoints,
   samePoint,
 } from './model'
+import { groupTitle, stepTitle, stepNote } from './labels'
 import { AppearanceMenu } from './AppearanceMenu'
 import { launch } from './launch'
 import { Workspace } from './Workspace'
@@ -82,20 +84,19 @@ type Panel =
   | 'reset'
 const titles: Record<Panel, string> = {
   projects: '工程管理',
-  device: '测试设备',
-  settings: 'AI 接口设置',
+  device: '仪器设置',
+  settings: '模型设置',
   ai: 'AI 助手',
   explore: '电路浏览',
   report: '调试报告',
   mechanical: '机械结构',
-  new: '添加测试步骤',
-  edit: '编辑测试步骤',
+  new: '添加步骤',
+  edit: '编辑步骤',
   details: '测试依据',
-  read: '确认仪表与接线',
+  read: '核对接线',
   point: '测点详情',
   reset: '开始新一轮测试',
 }
-const pad = (n: number) => String(n).padStart(2, '0')
 const emptyConfig: ApiConfig = { provider: 'openai', baseUrl: '', model: '', apiKey: '' }
 function settings() {
   try {
@@ -160,16 +161,15 @@ function Sidebar({ p, open, go }: { p: Project; open: (x: Panel) => void; go: (i
     <aside className="left">
       <div className="progress">
         <div className="between">
-          <h2>测试流程</h2>
+          <h2>
+            测试流程{' '}
+            <span title="已完成">
+              {completed} / {n}
+            </span>
+          </h2>
           <button title="添加步骤" disabled={!p.board.components.length} onClick={() => open('new')}>
-            <Plus size={19} />
+            <Plus size={17} />
           </button>
-        </div>
-        <div className="between count">
-          <span>
-            已完成 {completed} / {n}
-          </span>
-          <b>{n ? Math.round((completed / n) * 100) : 0}%</b>
         </div>
         <div className="rail">
           <i style={{ width: (n ? (completed / n) * 100 : 0) + '%' }} />
@@ -183,7 +183,7 @@ function Sidebar({ p, open, go }: { p: Project; open: (x: Panel) => void; go: (i
               onClick={() => toggle((h) => (h.includes(g) ? h.filter((s) => s !== g) : [...h, g]))}
             >
               {hide.includes(g) ? <ChevronRight /> : <ChevronDown />}
-              {g}
+              {groupTitle(g)}
             </button>
             {!hide.includes(g) &&
               p.steps.map((s, i) => {
@@ -217,14 +217,13 @@ function Sidebar({ p, open, go }: { p: Project; open: (x: Panel) => void; go: (i
                         i + 1
                       )}
                     </i>
-                    <span>{s.title}</span>
-                    {selected && <Activity size={16} />}
+                    <span>{stepTitle(s)}</span>
                   </button>
                 )
               })}
           </div>
         ))}
-        {!n && <p>没有可自动生成的测试步骤。请核对 PCB 焊盘和网络后添加。</p>}
+        {!n && <p>暂无步骤，请核对焊盘后添加。</p>}
       </div>
       <div className="sideFoot">
         <button onClick={() => open('projects')}>
@@ -265,7 +264,10 @@ function Workbench({
   const [config, configure] = useState(settings),
     [shell, model] = useState(initialShell),
     [focus, expand] = useState(false),
-    [left, toggleLeft] = useState(false)
+    [left, toggleLeft] = useState(false),
+    [hideList, foldList] = useState(false),
+    [hideGuide, foldGuide] = useState(false),
+    [saveState, saved] = useState('保存中')
   const [found, locate] = useState<Point>(),
     [pin, selectPin] = useState<Point>(),
     [busy, wait] = useState(false),
@@ -300,7 +302,21 @@ function Workbench({
     return () => clearInterval(timer)
   }, [demo])
   useEffect(() => {
-    save(p).catch(() => notify('本机保存失败，请先导出记录并检查剩余空间。'))
+    let active = true
+    saved('保存中')
+    save(p).then(
+      () => {
+        if (active) saved('已保存')
+      },
+      () => {
+        if (!active) return
+        saved('未保存')
+        notify('本机保存失败，请导出记录并检查空间。')
+      }
+    )
+    return () => {
+      active = false
+    }
   }, [p])
   useEffect(
     () => () => {
@@ -341,7 +357,8 @@ function Workbench({
     toggleLeft(false)
   }
   function go(i: number) {
-    if (i < 0) return
+    if (i < 0 || i >= steps.length) return
+    foldGuide(false)
     notify('')
     clear()
     store({ ...p, current: i })
@@ -356,6 +373,7 @@ function Workbench({
   async function useProject(next: Project) {
     const loaded = await aligned(next.file, next.offset)
     model(loaded)
+    foldGuide(false)
     locate(undefined)
     selectPin(undefined)
     clear()
@@ -394,7 +412,7 @@ function Workbench({
     locate(undefined)
     if (stay) {
       if (live) reading(undefined)
-      notify('已记录异常，请复查本步骤或上游测点。')
+      notify('已记录异常')
       return
     }
     clear()
@@ -541,7 +559,7 @@ function Workbench({
           <h3>
             {s.title} · {limits(s)}
           </h3>
-          <p>{s.basis || '没有已确认的设计标准，此项仅记录，不自动判定。'}</p>
+          <p>{s.basis || '未设标准，仅记录读数。'}</p>
           <p>{s.note}</p>
           <p>{s.troubleshoot}</p>
           <div className="info">
@@ -575,11 +593,7 @@ function Workbench({
                 </button>
               )
           )}
-          <p>
-            {pin.component
-              ? '当前标记为器件中心。选择具体焊盘以查看测点。'
-              : '同网络的可选位置需按设计与实物确认。'}
-          </p>
+          <p>{pin.component ? '器件中心 · 选择焊盘查看测点' : '同网络的可选位置需按设计与实物确认。'}</p>
           <div className="pills">
             {pin.component
               ? board.components
@@ -612,7 +626,7 @@ function Workbench({
             </button>
             {!board.demo && !pin.component && (
               <button className="primary" onClick={() => open('new')}>
-                以此点新建步骤
+                新建步骤
               </button>
             )}
           </footer>
@@ -620,7 +634,7 @@ function Workbench({
       ),
     reset: () => (
       <>
-        <p>复制当前工程与测试步骤，清空新一轮读数。已有测量保留在原工程中。</p>
+        <p>复制工程和步骤。原工程保留全部记录。</p>
         <button
           className="primary"
           onClick={() => {
@@ -650,14 +664,14 @@ function Workbench({
       } catch {}
     if (panel === 'settings' || !model || !baseUrl) {
       close()
-      notify('已更新 AI 接口设置')
+      notify('模型设置已更新')
     }
   }
   function edit(step?: Step) {
     if (board.demo)
       return (
         <p>
-          示例板使用固定的模拟测点和验收标准。导入真实工程后可编辑。
+          示例测点只读。导入工程后可编辑。
           <button className="link" onClick={() => open('projects')}>
             导入工程
           </button>
@@ -685,8 +699,8 @@ function Workbench({
     <main>
       <header className="bar">
         <div className="brand">
-          <button className="hamb" title="测试流程" onClick={() => toggleLeft(!left)}>
-            <PanelLeft size={19} />
+          <button className="hamb" title="测试流程" aria-label="测试流程" onClick={() => toggleLeft(!left)}>
+            <PanelLeft size={18} />
           </button>
           <button
             className="brand-mark"
@@ -697,6 +711,18 @@ function Workbench({
             <img src="/probe.svg?v=1.1.0" alt="" />
           </button>
           <b>Probe</b>
+          <button
+            className="foldLeft"
+            aria-pressed={!hideList}
+            aria-label="测试流程"
+            title="测试流程"
+            onClick={() => {
+              expand(false)
+              foldList(!hideList)
+            }}
+          >
+            <PanelLeft size={17} />
+          </button>
           <em />
           <button className="project" onClick={() => open('projects')} title="切换工程">
             <span>{board.name}</span>
@@ -715,39 +741,54 @@ function Workbench({
             }}
           >
             <Activity />
-            调试台
+            调试
           </button>
-          <button onClick={() => open('explore')}>
+          <button title="电路" onClick={() => open('explore')}>
             <Cpu />
             电路
           </button>
-          <button onClick={() => open('device')}>
-            <PlugZap />
-            设备
-          </button>
-          <button onClick={() => open('report')}>
+          <button title="报告" onClick={() => open('report')}>
             <FileText />
             报告
           </button>
         </nav>
         <div className="extra">
-          <button className="mode" onClick={() => open('device')}>
-            <i className={live ? 'amber' : ''} />
-            {demo ? '模拟模式' : live ? device.model : '手动录入'}
-            <ChevronDown size={13} />
+          <button title="仪器设置" aria-label="仪器设置" onClick={() => open('device')}>
+            <PlugZap size={17} />
+            <span>仪器</span>
           </button>
           <em />
-          <button className="assistant" onClick={() => open('ai')} title="AI 助手">
-            <Sparkles size={17} />
-            <span>AI 助手</span>
+          <button className="assistant" aria-label="AI 助手" onClick={() => open('ai')} title="AI 助手">
+            <MessageSquareText size={17} />
+            <span>AI</span>
           </button>
           <AppearanceMenu />
-          <button title="AI 接口设置" onClick={() => open('settings')}>
+          <button title="模型设置" aria-label="模型设置" onClick={() => open('settings')}>
             <Settings size={19} />
+          </button>
+          <button
+            className="foldRight"
+            aria-pressed={!hideGuide}
+            aria-label="测量面板"
+            title="测量面板"
+            onClick={() => {
+              expand(false)
+              foldGuide(!hideGuide)
+            }}
+          >
+            <PanelRight size={17} />
           </button>
         </div>
       </header>
-      <div className={'layout' + (focus ? ' focus' : '') + (left ? ' menu' : '')}>
+      <div
+        className={
+          'layout' +
+          (focus ? ' focus' : '') +
+          (left ? ' menu' : '') +
+          (hideList ? ' hideList' : '') +
+          (hideGuide ? ' hideGuide' : '')
+        }
+      >
         {left && <button className="scrim" aria-label="关闭流程" onClick={() => toggleLeft(false)} />}
         <Sidebar
           p={p}
@@ -771,7 +812,7 @@ function Workbench({
           {found && (
             <button className="return" onClick={() => locate(undefined)}>
               <X size={15} />
-              返回当前测点
+              返回测试
             </button>
           )}
         </div>
@@ -780,10 +821,7 @@ function Workbench({
             <div className="guide empty">
               <Target size={28} />
               <h2>{pointName(found)}</h2>
-              <p>
-                正在浏览{found.component ? '器件中心' : '单独测点'}
-                ，已暂停记录。请返回当前测试步骤后再读取仪器。
-              </p>
+              <p>{found.component ? '器件中心' : '测点定位'} · 记录已暂停</p>
               <button className="secondary" onClick={() => pick(found)}>
                 查看详情
               </button>
@@ -795,9 +833,7 @@ function Workbench({
             <>
               <div className="guide">
                 <div className="stepNum between">
-                  <span>
-                    步骤 {pad(current + 1)} <i>/ {pad(steps.length)}</i>
-                  </span>
+                  <h1>{stepTitle(s)}</h1>
                   <button
                     title={board.demo ? '测试依据' : '编辑步骤'}
                     onClick={() => open(board.demo ? 'details' : 'edit')}
@@ -805,51 +841,10 @@ function Workbench({
                     {board.demo ? <Info size={17} /> : <PenLine size={17} />}
                   </button>
                 </div>
-                <h1>{s.title}</h1>
-                <p className="note">{s.note}</p>
-                <section className="spec">
-                  <button onClick={() => open('device')}>
-                    <Gauge />
-                    测试设备
-                    <b>
-                      {live && allowed
-                        ? measurementName(s, device)
-                        : requiresScope(s)
-                          ? '数字示波器'
-                          : '数字万用表'}
-                    </b>
-                    <ChevronRight />
-                  </button>
-                  <button onClick={() => open(board.demo ? 'details' : 'edit')}>
-                    <Activity />
-                    测量模式
-                    <b>
-                      {m.label} · {m.code}
-                    </b>
-                  </button>
-                  <button onClick={() => open('details')}>
-                    <Target />
-                    预期范围<b>{limits(s)}</b>
-                  </button>
-                </section>
-                <section className="probes">
-                  <h3>{scope ? '探头连接' : '表笔连接'}</h3>
-                  {[s.point, s.ground].map((pt, i) => (
-                    <button key={i} onClick={() => (pt ? pick(pt) : open('edit'))}>
-                      <i className={i ? 'neg' : 'pos'} />
-                      {scope ? (i ? '参考端' : '信号端') : i ? '黑表笔' : '红表笔'}
-                      <strong>{pt?.ref || '请选择'}</strong>
-                      <small>
-                        {pt?.net}
-                        {pt && pt.side !== s.point.side ? ' · 异面' : ''}
-                      </small>
-                      <ChevronRight />
-                    </button>
-                  ))}
-                </section>
+                {stepNote(s) && <p className="note">{stepNote(s)}</p>}
                 <section className="readout">
                   <div className="between">
-                    <span className="readingTitle">{demo ? '实时读数' : live ? '仪表读数' : '手动读数'}</span>
+                    <span className="readingTitle">{demo ? '模拟读数' : live ? '仪表读数' : '手动读数'}</span>
                     {verdict && (
                       <span className={'result ' + (problem ? 'bad' : verdict === '待确认' ? 'neutral' : '')}>
                         {problem ? (
@@ -859,7 +854,7 @@ function Workbench({
                         ) : (
                           <Info size={14} />
                         )}
-                        {problem ? '超出范围' : verdict === '通过' ? '范围内' : verdict}
+                        {verdict}
                       </span>
                     )}
                   </div>
@@ -885,9 +880,39 @@ function Workbench({
                     </button>
                   )}
                 </section>
+                <section className="spec">
+                  <button title="仪器与模式" onClick={() => open('device')}>
+                    <Gauge />
+                    {m.label}
+                    <b>
+                      {live && allowed ? measurementName(s, device) : scope ? '示波器' : '万用表'} · {m.code}
+                    </b>
+                    <ChevronRight />
+                  </button>
+                  <button onClick={() => open('details')}>
+                    <Target />
+                    范围<b>{limits(s)}</b>
+                    <ChevronRight />
+                  </button>
+                </section>
+                <section className="probes">
+                  <h3>接线</h3>
+                  {[s.point, s.ground].map((pt, i) => (
+                    <button key={i} onClick={() => (pt ? pick(pt) : open('edit'))}>
+                      <i className={i ? 'neg' : 'pos'} />
+                      {scope ? (i ? '参考端' : '信号端') : i ? '黑表笔' : '红表笔'}
+                      <strong>{pt?.ref || '请选择'}</strong>
+                      <small>
+                        {pt?.net}
+                        {pt && pt.side !== s.point.side ? ' · 异面' : ''}
+                      </small>
+                      <ChevronRight />
+                    </button>
+                  ))}
+                </section>
                 {!allowed && (
                   <button className="link" onClick={() => open('device')}>
-                    当前设备不支持此步骤，请切换设备
+                    模式不支持，切换仪器
                   </button>
                 )}
                 {!valid && (
@@ -926,7 +951,7 @@ function Workbench({
                     上一步
                   </button>
                   <button disabled={current === steps.length - 1} onClick={() => go(current + 1)}>
-                    跳过此步
+                    跳过
                     <ChevronRight size={14} />
                   </button>
                 </div>
@@ -936,7 +961,7 @@ function Workbench({
             <div className="guide empty">
               <Cpu size={30} />
               <h2>暂无测试步骤</h2>
-              <p>请添加测试步骤，或导入具备测点和网络的 PCB。</p>
+              <p>添加步骤或导入 PCB。</p>
               <button className="primary" onClick={() => open(board.components.length ? 'new' : 'projects')}>
                 {board.components.length ? '添加测试' : '导入工程'}
               </button>
@@ -944,6 +969,23 @@ function Workbench({
           )}
         </aside>
       </div>
+      <footer className="statusbar">
+        <button className="mode" onClick={() => open('device')} title="仪器设置">
+          <i className={demo ? 'sim' : live ? 'configured' : ''} />
+          {demo ? '模拟' : live ? 'openEXP · ' + device.model : '手动录入'}
+          <ChevronDown size={12} />
+        </button>
+        <em />
+        <span className="statusBoard">{board.name}</span>
+        {board.width > 0 && (
+          <span className="sizeLabel">
+            {+board.width.toFixed(2)} × {+board.height.toFixed(2)} mm
+          </span>
+        )}
+        <span className={'saveState' + (saveState === '未保存' ? ' error' : '')}>
+          {saveState === '已保存' && <Check size={13} />} {saveState}
+        </span>
+      </footer>
       {toast && (
         <div className="toast" role="status">
           {toast}
