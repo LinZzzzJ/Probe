@@ -104,6 +104,7 @@ const contents = z.object({
       goal: text,
       mode,
       start: z.int().nonnegative(),
+      end: z.int().nonnegative().optional(),
       order: z.array(text).max(5000),
       active: z.boolean().transform(() => false),
       proof: text.optional(),
@@ -155,6 +156,14 @@ function validate(data: unknown) {
     (p.sequence && new Set(p.sequence).size !== p.sequence.length)
   )
     throw Error('测试步骤编号无效')
+  const m = p.mission
+  if (
+    m &&
+    (m.start > p.history.length ||
+      (m.end !== undefined && (m.end < m.start || m.end > p.history.length)) ||
+      new Set(m.order).size !== m.order.length)
+  )
+    throw Error('任务的记录范围或步骤无效')
   if (p.board.components.reduce((n, c) => n + c.pads.length, 0) > 60000) throw Error('板卡焊盘过多')
   if (p.trace) analyze(p.trace)
   if (p.file && (!/\.(stp|step|stl)$/i.test(p.file.name) || p.file.size > 64 * MiB))

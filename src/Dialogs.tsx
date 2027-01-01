@@ -29,7 +29,6 @@ import {
   judge,
   pretty,
   csv,
-  type Session,
   measurementName,
   samePoint,
   componentLocation,
@@ -830,15 +829,39 @@ export function Editor({
     </>
   )
 }
-export function Report({ session, go }: { session: Session; go: (i: number) => void }) {
-  const { history: h, steps, board } = session
+export function Report({ session, go }: { session: Project; go: (i: number) => void }) {
+  const { steps, board, mission: m } = session
+  const [all, choose] = useState(false)
+  const active = m && !all ? m : undefined
+  const h = active
+    ? session.history.slice(active.start, active.end).filter((r) => r.mode === active.mode)
+    : session.history
   const recent = latestByStep(h)
   const indices = new Map(steps.map((t, i) => [t.id, i]))
   const results = steps.map((t) => recent.get(t.id))
   return (
     <>
       <h3>{board.name}</h3>
-      <p>{board.format} · 每步取最新结果</p>
+      {m && (
+        <div className="segment full reportLinks">
+          <button onClick={() => choose(false)} className={!all ? 'chosen' : ''}>
+            本轮引导
+          </button>
+          <button className={all ? 'chosen' : ''} onClick={() => choose(true)}>
+            全部记录
+          </button>
+        </div>
+      )}
+      {active && (
+        <section className="statPanel" style={{ overflowWrap: 'anywhere' }}>
+          <small>调试目标 · {sources[active.mode]}</small>
+          <h3>{active.goal}</h3>
+          <p>{active.proof ? '功能验收 · ' + active.proof : '功能待验证'}</p>
+        </section>
+      )}
+      <p>
+        {board.format} · {active ? '本轮' : '全部记录'} · 每步取最新结果
+      </p>
       <div className="summary">
         {['通过', '异常', '待确认', '未测'].map((label) => (
           <div key={label}>
@@ -879,7 +902,12 @@ export function Report({ session, go }: { session: Session; go: (i: number) => v
         <button
           disabled={!h.length}
           className="primary"
-          onClick={() => download(csv(session), board.name + '-调试报告.csv')}
+          onClick={() =>
+            download(
+              csv({ ...session, history: h }, active),
+              board.name + (active ? '-引导报告.csv' : '-调试报告.csv')
+            )
+          }
         >
           <Download size={17} />
           导出 CSV

@@ -1,3 +1,48 @@
+@media print {
+  dialog .reportLinks {
+    display: none !important;
+  }
+  dialog .statPanel {
+    break-inside: avoid;
+  }
+}
+.autoConsent,
+.followCard {
+  display: grid;
+  gap: 7px;
+  overflow-wrap: anywhere;
+}
+.followCard {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px 14px;
+  font-size: 13px;
+  line-height: 1.55;
+  margin: 0 0 15px;
+}
+.followCard b,
+.followCard summary {
+  color: var(--blue);
+  font-weight: 600;
+}
+.followCard details > div {
+  margin-top: 12px;
+}
+.followCard p {
+  font-size: 13px;
+  line-height: 1.65;
+  margin: 0;
+}
+.followCard summary {
+  cursor: pointer;
+}
+.followCard small {
+  display: block;
+  margin-top: 4px;
+}
+.followCard .link {
+  font-size: 12px;
+}
 dialog:has(.tutor) {
   width: min(890px, 96vw);
 }
@@ -41,27 +86,79 @@ dialog:has(.tutor) {
 }
 .taskStrip {
   display: grid;
-  width: 100%;
+  gap: 4px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 11px 13px;
+  margin: 0 0 14px;
+  border-radius: 14px;
+  background: var(--pale);
+  font-size: 13px;
+}
+.taskStrip .between {
+  gap: 8px;
+}
+.missionTitle {
+  font-weight: 600;
+  font-size: 12px;
+  gap: 8px;
+  min-width: 0;
+  justify-content: flex-start;
+  flex: 1;
+}
+.missionTitle b,
+.taskStrip .link {
+  color: var(--blue);
+  font-size: 12px;
+  flex-shrink: 0;
+}
+.missionTitle span {
+  color: var(--text);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.missionAdvice {
+  display: grid;
   text-align: left;
   justify-content: stretch;
   gap: 4px;
-  margin: 2px 0 16px;
-  padding: 12px;
-  background: var(--pale);
-  font-size: 13px;
+  line-height: 1.55;
   overflow-wrap: anywhere;
 }
-.taskStrip b {
+.missionAdvice span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.missionAdvice small {
   color: var(--blue);
   font-size: 12px;
 }
-.taskStrip span {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.followCard details,
+.tutor details {
+  padding: 8px 10px;
+  background: var(--light);
+  color: var(--text);
 }
-.taskStrip small {
-  white-space: normal;
+@media (max-height: 830px) {
+  .guide:has(.taskStrip) .guideSteps {
+    padding-block: 6px;
+    line-height: 1.55;
+    margin-block: 6px;
+  }
+  .guide:has(.taskStrip) .readout {
+    padding-top: 9px;
+    margin-top: 9px;
+  }
+  .guide:has(.taskStrip) .engineerLine {
+    margin-bottom: 8px;
+  }
+  .taskStrip {
+    margin-bottom: 10px;
+    padding: 9px 11px;
+  }
 }
 @media (max-width: 710px) {
   .tutorLayout {

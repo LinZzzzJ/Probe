@@ -7,6 +7,7 @@ export type Mission = {
   goal: string
   mode: Mode
   start: number
+  end?: number
   order: string[]
   active: boolean
   proof?: string
@@ -52,9 +53,15 @@ export function agenda(p: Project, goal: string, prior: string[] = []) {
   for (const { s } of sorted) visit(s)
   return ids
 }
+export function roundHistory(p: Pick<Project, 'mission' | 'history' | 'mode'>) {
+  const m = p.mission
+  return m && m.mode === p.mode && (m.end === undefined || m.end === p.history.length)
+    ? p.history.slice(m.start, m.end).filter((r) => r.mode === m.mode)
+    : p.history
+}
 export function decide(p: Project, m: Mission) {
   const steps = routed(p),
-    records = p.history.slice(m.start).filter((r) => r.mode === m.mode)
+    records = p.history.slice(m.start, m.end).filter((r) => r.mode === m.mode)
   const last = new Map(records.map((r, i) => [r.step.id, { r, i }]))
   const order = m.order.map((id) => steps.findIndex((s) => s.id === id)).filter((i) => i >= 0)
   const passed = order.filter((i) => last.get(steps[i].id)?.r.verdict === '通过').length
@@ -109,7 +116,7 @@ export function coachEvidence(p: Project, m: Mission, docs = false): Evidence[] 
       group: '任务',
     })
   const history = p.history
-    .slice(m.start)
+    .slice(m.start, m.end)
     .filter((r) => r.mode === m.mode)
     .slice(-16)
   for (const [i, r] of history.entries())

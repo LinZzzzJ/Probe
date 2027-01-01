@@ -1,11 +1,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { demoSession, makeEntry } from '../src/model'
-import { decide, agenda, coachEvidence } from '../src/mission'
+import { decide, agenda, coachEvidence, roundHistory } from '../src/mission'
 const p = { ...demoSession(), id: 'm', updated: 1, mode: 'demo' as const }
 const m = { goal: '无法下载', start: 2, active: true, mode: p.mode, order: agenda(p, '无法下载') }
 test('a new mission isolates older results and enforces prerequisite order', () => {
   assert.equal(decide(p, m).index, 0)
+  assert.equal(roundHistory({ ...p, mission: m }).length, 0)
+  assert.equal(roundHistory(p).length, p.history.length)
   assert.deepEqual(
     agenda(p, '串口', [p.steps[2].id]).slice(0, 3),
     p.steps.slice(0, 3).map((t) => t.id)

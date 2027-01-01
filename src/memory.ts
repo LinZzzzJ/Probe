@@ -13,7 +13,7 @@ export type Example = {
 }
 export function memories(p: Project): Example[] {
   const m = p.mission
-  const records = p.history.slice(m?.start || 0).filter((r) => r.mode === m?.mode)
+  const records = p.history.slice(m?.start || 0, m?.end).filter((r) => r.mode === m?.mode)
   const rounds: Example[] = [...(p.cases || [])]
   if (
     m?.proof &&

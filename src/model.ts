@@ -380,7 +380,7 @@ export async function api<T>(path: string, data?: object): Promise<T> {
     if (path === 'ai' && data) track(data, performance.now() - start, ok, usage)
   }
 }
-export function csv(session: Session) {
+export function csv(session: Session, mission?: Pick<import('./mission').Mission, 'proof' | 'goal'>) {
   const escape = (v: string | number) =>
     '"' + (typeof v === 'string' && /^\s*[=+@-]/.test(v) ? "'" : '') + String(v).replaceAll('"', '""') + '"'
   const rows = [
@@ -398,6 +398,7 @@ export function csv(session: Session) {
       '来源',
       '设备',
       '依据',
+      ...(mission ? ['调试目标', '功能验收'] : []),
     ],
     ...session.history.map((r) => [
       session.board.name,
@@ -413,6 +414,7 @@ export function csv(session: Session) {
       sources[r.mode],
       r.device,
       r.step.basis || '',
+      ...(mission ? [mission.goal, mission.proof || '待验证'] : []),
     ]),
   ]
   return '\ufeff' + rows.map((row) => row.map(escape).join(',')).join('\r\n')

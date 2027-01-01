@@ -113,7 +113,7 @@ function csv(rows: Log[], prices: Record<string, Rate>) {
     ]),
   ])
 }
-export function Usage({ settings }: { settings: () => void }) {
+export function Usage({ settings, roster }: { settings: () => void; roster: () => void }) {
   const rows = useLogs(),
     [days, period] = useState(7),
     [name, pick] = useState(''),
@@ -147,6 +147,9 @@ export function Usage({ settings }: { settings: () => void }) {
             <option key={n}>{n}</option>
           ))}
         </select>
+        <button className="link" onClick={roster}>
+          模型分工 →
+        </button>
       </div>
       <div className="kpis">
         {[

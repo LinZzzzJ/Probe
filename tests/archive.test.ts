@@ -12,6 +12,20 @@ const p = {
   file: new File(['example'], 'demo.stl'),
   photo: { file: new File(['data'], 'p.png', { type: 'image/png' }), corners: Array(4).fill({ x: 0, y: 0 }) },
 }
+test('preserve the sign-off boundary and reject future measurement ranges', async () => {
+  const mission = {
+    goal: '首次调板',
+    mode: p.mode,
+    start: 0,
+    end: p.history.length,
+    active: false,
+    proof: '完成',
+    order: p.steps.map((s) => s.id),
+  }
+  const result = await unpack(await pack({ ...p, mission }))
+  assert.equal(result.mission?.end, p.history.length)
+  await assert.rejects(pack({ ...p, mission: { ...mission, end: mission.end + 1 } }))
+})
 test('recover portable rounds with separate identity, no credentials, device or active sequence', async () => {
   const blob = await pack(p)
   assert.equal((await blob.text()).includes(p.apiKey), false)

@@ -1,4 +1,5 @@
 import { memories, similar, recallTopic, type Example } from './memory'
+import { followLimit, type Follow } from './follow'
 import { recent } from './storage'
 import { useMemo, useState, useEffect } from 'react'
 import { Sparkles, ArrowRight, Check } from 'lucide-react'
@@ -29,21 +30,45 @@ type Props = {
   config: ApiConfig
   mode: Mode
   open: (door: Door) => void
-  start: (m: Mission, i: number) => void
+  start: (m: Mission, i: number, enabled: boolean, answer?: Investigation) => void
+  follow?: Follow
+  stop: () => void
+  draft?: string
+  saveDraft: (goal: string) => void
   update: (p: Project) => void
   locked: (v: boolean) => void
 }
-export function Coach({ p, review, config, mode, open, start, update, locked }: Props) {
+export function Coach({
+  p,
+  review,
+  config,
+  mode,
+  open,
+  start,
+  update,
+  locked,
+  follow,
+  stop,
+  draft,
+  saveDraft,
+}: Props) {
   const last = p.mission
-  const [goal, type] = useState(last?.goal || ''),
+  const [auto, automate] = useState(false)
+  const [goal, change] = useState(draft ?? last?.goal ?? ''),
     [question, ask] = useState(''),
     [docs, share] = useState(false),
     [agree, check] = useState(false),
     [proof, verify] = useState(''),
     [fresh, reset] = useState(!last),
-    [busy, wait] = useState(false),
+    [working, wait] = useState(false),
     [err, fail] = useState(''),
     [answer, show] = useState<Investigation>()
+  const busy = working || !!follow?.waiting
+  function type(x: string) {
+    change(x)
+    saveDraft(x)
+    automate(false)
+  }
   const [others, cache] = useState<Example[]>([])
   useEffect(() => {
     recent()
@@ -119,7 +144,7 @@ export function Coach({ p, review, config, mode, open, start, update, locked }: 
       .filter((i) => i >= 0)
       .map((i) => p.steps[i].id) || []
   const order = ids.length ? agenda(p, goal, ids) : m.order
-  const proposed = { ...m, order, active: true, proof: undefined }
+  const proposed = { ...m, order, active: true, proof: undefined, end: undefined }
   const next = decide(p, proposed)
   const finished = d.state === 'verify'
   const valid = !!goal.trim() && !!s && !danger && (p.board.demo || agree)
@@ -207,7 +232,9 @@ export function Coach({ p, review, config, mode, open, start, update, locked }: 
           <div className="rows">
             {order.slice(0, 120).map((id, i) => {
               const t = p.steps.find((x) => x.id === id)!
-              const recent = p.history.slice(m.start).findLast((r) => r.step.id === id && r.mode === mode)
+              const recent = p.history
+                .slice(m.start, m.end)
+                .findLast((r) => r.step.id === id && r.mode === mode)
               return (
                 <div className={'row ' + (t === p.steps[next.index] && !finished ? 'now' : '')} key={id}>
                   <b>{recent?.verdict === '通过' ? <Check size={14} /> : i + 1}</b>
@@ -219,12 +246,21 @@ export function Coach({ p, review, config, mode, open, start, update, locked }: 
           </div>
           {!!ids.length && <small>已按 AI 建议调整同阶段步骤，保留必要检查。请复核顺序。</small>}
           {resume && (
-            <button className="link" disabled={busy} onClick={() => update({ ...p, mission: undefined })}>
+            <button
+              className="link"
+              disabled={busy}
+              onClick={() => {
+                stop()
+                saveDraft('')
+                update({ ...p, mission: undefined })
+              }}
+            >
               结束任务，保留记录
             </button>
           )}
         </div>
         <div className="stack">
+          {resume && follow && <FollowCard follow={follow} stop={stop} />}
           {!s ? (
             <>
               <p>没有可用的测试项。先导入板卡或手动建项。</p>
@@ -273,7 +309,10 @@ export function Coach({ p, review, config, mode, open, start, update, locked }: 
                         className="primary"
                         disabled={busy || !proof.trim() || danger}
                         onClick={() => {
-                          const done = { ...p, mission: { ...m, proof, active: false } }
+                          const done = {
+                            ...p,
+                            mission: { ...m, proof, end: p.history.length, active: false },
+                          }
                           update({
                             ...done,
                             cases: [
@@ -297,10 +336,32 @@ export function Coach({ p, review, config, mode, open, start, update, locked }: 
                       已核对版本和操作前提，仅限已确认的低压板卡
                     </label>
                   )}
+                  {ready && (
+                    <div className="autoConsent">
+                      <label className="shareToggle">
+                        <input
+                          type="checkbox"
+                          checked={auto}
+                          disabled={busy}
+                          onChange={(e) => automate(e.target.checked)}
+                        />
+                        开始后让 AI 跟进每次读数 · 最多 {followLimit} 次
+                      </label>
+                      {auto && (
+                        <small>
+                          记录后发送目标、相关测点与参考端、判据、来源和本轮最近 12 条读数至 {caption(config)}
+                          （{config.baseUrl}）。可能收费，不发送附件。可随时停止。
+                        </small>
+                      )}
+                      {resume && !!follow?.left && !auto && <small>重新开始引导将结束上次授权。</small>}
+                    </div>
+                  )}
                   <button
                     className="primary"
                     disabled={busy || !valid}
-                    onClick={() => start({ ...proposed, reason: next.reason }, next.index)}
+                    onClick={() =>
+                      start({ ...proposed, reason: next.reason }, next.index, ready && auto, answer)
+                    }
                   >
                     {next.state === 'pause' ? '返回测点复核' : resume ? '继续引导' : '按计划开始'}{' '}
                     <ArrowRight size={16} />
@@ -433,18 +494,94 @@ export function Coach({ p, review, config, mode, open, start, update, locked }: 
     </section>
   )
 }
-export function TaskStrip({ p, show }: { p: Project; show: () => void }) {
+type FollowProps = { follow?: Follow; stop: () => void }
+function FollowCard({ follow: f, stop }: FollowProps) {
+  if (!f) return null
+  const a = f.answer
+  return (
+    <div role="status" className="followCard">
+      <div className="between">
+        <b>
+          {f.waiting
+            ? '正在分析读数…'
+            : f.error
+              ? '已停止跟进'
+              : f.left
+                ? 'AI 跟进 · 剩余 ' + f.left + ' 次'
+                : '本次建议'}
+        </b>
+        <button className="link" onClick={stop}>
+          {f.waiting || f.left ? '停止跟进' : '收起建议'}
+        </button>
+      </div>
+      {f.error && <small>{f.error} 可继续本地引导。</small>}
+      {a && (
+        <>
+          <p>{a.study.summary}</p>
+          <details>
+            <summary>查看依据 · {a.model}</summary>
+            {a.study.claims.map((c, i) => (
+              <div key={i}>
+                <b>{c.title}</b>
+                <p>{c.why}</p>
+                {c.refs.map((id) => (
+                  <small key={id}>
+                    {id}　{a.evidence.find((x) => x.id === id)?.text}
+                  </small>
+                ))}
+              </div>
+            ))}
+            {a.study.missing.map((x, i) => (
+              <small key={i}>待补充 · {x}</small>
+            ))}
+          </details>
+        </>
+      )}
+      {f.waiting && <small>本地判定已保存，可停止等待。已发出的请求可能计费。</small>}
+    </div>
+  )
+}
+export function TaskStrip({ p, show, follow, stop }: { p: Project; show: () => void } & FollowProps) {
   const m = p.mission
   if (!m) return null
   const d = decide(p, m)
+  const heading = m.proof
+    ? '功能已确认'
+    : d.state === 'verify'
+      ? '待验证功能'
+      : m.active
+        ? '引导中'
+        : '任务已暂停'
+  const status = follow?.waiting
+    ? '正在分析…'
+    : follow?.error
+      ? '跟进已停'
+      : follow?.left
+        ? '剩余 ' + follow.left + ' 次'
+        : undefined
+  const message = m.proof || follow?.error || follow?.answer?.study.summary || d.reason
   return (
-    <button className="taskStrip" onClick={show}>
-      <b>
-        {m.proof ? '功能已确认' : d.state === 'verify' ? '待验证功能' : m.active ? '引导中' : '任务已暂停'} ·{' '}
-        {d.passed}/{d.total}
-      </b>
-      <span>{m.proof || m.goal}</span>
-      <small>{d.reason}　遇到困难？ →</small>
-    </button>
+    <section className="taskStrip" aria-live="polite">
+      <div className="between">
+        <button className="missionTitle" onClick={show}>
+          <b>
+            {heading} · {d.passed}/{d.total}
+          </b>
+          <span>{m.goal}</span>
+        </button>
+        {(!!follow?.left || follow?.waiting) && (
+          <button className="link" onClick={stop}>
+            停止跟进
+          </button>
+        )}
+      </div>
+      <button className="missionAdvice" onClick={show}>
+        <span>{message}</span>
+        <small>
+          {status ? 'AI · ' + status + '　' : ''}
+          {follow?.answer ? '查看依据' : follow?.error ? '检查详情' : '遇到困难？'} →
+        </small>
+      </button>
+    </section>
   )
 }

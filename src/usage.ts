@@ -24,6 +24,7 @@ const labels: Record<string, string> = {
   report: '报告总结',
   signal: '波形复核',
   coach: '步骤指导',
+  guide: '读数跟进',
   spec: '手册提取',
   vision: '视觉检查',
   netlist: '电路解读',

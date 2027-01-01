@@ -64,6 +64,10 @@ test('same step can be retested without overwriting the evidence', () => {
   const out = csv(session)
   assert(out.includes('1.82') && out.includes('异常') && out.includes('3.28') && out.includes('openEXP'))
   assert(out.includes("'=unsafe,formula"))
+  const scoped = csv(session, { goal: '首次调板', proof: '=验收' })
+  assert.match(scoped, /功能验收/)
+  assert.ok(scoped.includes("'=验收"))
+  assert.doesNotMatch(out, /功能验收/)
 })
 test('instrument compatibility and high-frequency step', () => {
   const steps = demoSession().steps

@@ -89,8 +89,9 @@ import { Sparkles } from 'lucide-react'
 import { Atlas } from './Atlas'
 import type { Topic } from './reasoning'
 import { Specs } from './Specs'
+import { useFollowing } from './useFollowing'
 import { Coach, TaskStrip } from './Coach'
-import { decide, pause } from './mission'
+import { decide, pause, roundHistory } from './mission'
 import { FaultTree } from './FaultTree'
 import { Memory } from './Memory'
 import { assigned } from './profiles'
@@ -228,9 +229,15 @@ const Sidebar = memo(function Sidebar({
   open: (x: Panel) => void
   go: (i: number) => void
 }) {
-  const latest = useMemo(() => latestByStep(p.history), [p.history])
+  const inRound =
+    !!p.mission &&
+    p.mission.mode === p.mode &&
+    (p.mission.end === undefined || p.mission.end === p.history.length)
+  const latest = useMemo(() => latestByStep(roundHistory(p)), [p.history, p.mode, p.mission])
   const n = p.steps.length,
-    completed = p.steps.filter((s) => latest.get(s.id)).length
+    completed = p.steps.filter((s) =>
+      inRound ? latest.get(s.id)?.verdict === '通过' : latest.get(s.id)
+    ).length
   const [hide, toggle] = useState<string[]>([])
   useEffect(() => {
     toggle((h) => h.filter((g) => g !== p.steps[p.current]?.group))
@@ -242,7 +249,7 @@ const Sidebar = memo(function Sidebar({
       <div className="progress">
         <div className="between">
           <h2>
-            测试流程{' '}
+            {inRound ? '本轮通过' : '测试流程'}{' '}
             <span title="已完成">
               {completed} / {n}
             </span>
@@ -368,6 +375,9 @@ function Workbench({
     [en, language] = useState(readPreference('language') === 'en'),
     [recorded, markRecorded] = useState(false),
     [tick, time] = useState(0)
+  const coachModel = assigned('coach', config)
+  const follow = useFollowing(p, coachModel, store)
+  const [draft, setDraft] = useState<{ id: string; goal: string }>()
   const sizing = useSizing()
   const leftGrip = useMemo(() => sizing.grip(true), [])
   const { steps, current, board, history } = p
@@ -393,7 +403,8 @@ function Workbench({
         ? +manual
         : undefined
   const verdict = s && value !== undefined ? judge(s, value) : undefined
-  const results = useMemo(() => latestByStep(history), [history])
+  const recentRound = useMemo(() => roundHistory(p), [history, p.mode, p.mission])
+  const results = useMemo(() => latestByStep(recentRound), [recentRound])
   const last = s ? results.get(s.id) : undefined
   const complete = useMemo(
     () => steps.every((t, i) => i === current || results.has(t.id)),
@@ -565,6 +576,7 @@ function Workbench({
     setPanel(next.board.demo ? undefined : 'explore')
   }
   function applyDevice(d: DeviceConfig) {
+    follow.stop()
     if (d.mode === 'openexp')
       rememberStation((list) =>
         [
@@ -586,7 +598,7 @@ function Workbench({
     close()
   }
   function record(review?: number) {
-    if (!s || value === undefined || found || !valid || !allowed) return
+    if (follow.current?.waiting || !s || value === undefined || found || !valid || !allowed) return
     const entry = makeEntry(s, value, device.mode, measurementName(s, device))
     if (live) entry.instrumentId = instrumentId
     if (p.conditions)
@@ -602,11 +614,13 @@ function Workbench({
     if (p.mission?.active && p.mission.mode === device.mode) {
       const next = { ...p, history: entries }
       const d = decide(next, p.mission)
-      store({
+      const progress = {
         ...next,
         current: d.index,
         mission: { ...p.mission, active: d.state === 'ready', reason: d.reason, proof: undefined },
-      })
+      }
+      store(progress)
+      void follow.recorded(progress)
       clear()
       locate(undefined)
       expand(false)
@@ -815,14 +829,7 @@ function Workbench({
         }}
       />
     ),
-    usage: () => (
-      <>
-        <button className="link" onClick={() => open('roster')}>
-          模型分工 →
-        </button>
-        <Usage settings={() => open('settings')} />
-      </>
-    ),
+    usage: () => <Usage roster={() => open('roster')} settings={() => open('settings')} />,
     atlas: () => (
       <Atlas
         p={p}
@@ -854,11 +861,17 @@ function Workbench({
         p={p}
         mode={device.mode}
         review={investigate}
-        config={assigned('coach', config)}
+        config={coachModel}
+        follow={follow.current}
+        stop={follow.stop}
+        draft={draft?.id === p.id ? draft.goal : undefined}
+        saveDraft={(goal) => setDraft({ id: p.id, goal })}
         open={open}
         locked={wait}
         update={store}
-        start={(mission, current) => {
+        start={(mission, current, enabled, answer) => {
+          follow.begin(mission, enabled, answer)
+          setDraft(undefined)
           store({ ...p, mode: device.mode, mission, pending: undefined, current })
           guide(true)
           foldGuide(false)
@@ -967,12 +980,14 @@ function Workbench({
     ),
     report: () => (
       <>
-        <button className="link" onClick={() => open('quality')}>
-          良品对比与故障库 →
-        </button>
-        <button className="link" onClick={() => open('memory')}>
-          工程记忆 →
-        </button>
+        <div className="flowBar reportLinks">
+          <button className="link" onClick={() => open('quality')}>
+            良品对比与故障库 →
+          </button>
+          <button className="link" onClick={() => open('memory')}>
+            工程记忆 →
+          </button>
+        </div>
         <Report session={p} go={go} />
       </>
     ),
@@ -1138,6 +1153,7 @@ function Workbench({
     ),
   }
   function applyConfig(a: ApiConfig) {
+    follow.stop()
     remember(a)
     configure(a)
     const { provider, model, baseUrl } = a
@@ -1174,7 +1190,9 @@ function Workbench({
           const index = step ? current : steps.length
           const copy = [...steps]
           copy[index] =
-            step && (last || p.investigations?.length || p.reference) ? { ...t, id: crypto.randomUUID() } : t
+            step && (history.some((r) => r.step.id === step.id) || p.investigations?.length || p.reference)
+              ? { ...t, id: crypto.randomUUID() }
+              : t
           store({
             ...p,
             steps: copy,
@@ -1195,7 +1213,7 @@ function Workbench({
     <Instrument
       step={s}
       device={device}
-      history={history}
+      history={recentRound}
       signal={signal}
       scope={!!scope}
       value={value}
@@ -1212,24 +1230,30 @@ function Workbench({
   const primary = (
     <button
       className="primary"
-      disabled={!valid || !allowed || (!live && value === undefined)}
+      disabled={!!follow.current?.waiting || !valid || !allowed || (!live && value === undefined)}
       onClick={() => (live && hardware === undefined ? open('read') : record())}
     >
-      {live && hardware === undefined
-        ? en
-          ? 'Read'
-          : '读取仪表'
-        : problem
+      {follow.current?.waiting
+        ? '正在分析读数…'
+        : live && hardware === undefined
           ? en
-            ? 'Record failure'
-            : '记录异常'
-          : (p.pending?.length ? p.pending.length === 1 : complete)
+            ? 'Read'
+            : '读取仪表'
+          : problem
             ? en
-              ? 'Record & finish'
-              : '记录并完成'
-            : en
-              ? 'Record & next'
-              : '记录并继续'}
+              ? 'Record failure'
+              : '记录异常'
+            : p.mission?.active
+              ? en
+                ? 'Record & review'
+                : '记录并判断'
+              : (p.pending?.length ? p.pending.length === 1 : complete)
+                ? en
+                  ? 'Record & finish'
+                  : '记录并完成'
+                : en
+                  ? 'Record & next'
+                  : '记录并继续'}
       <ArrowRight size={17} />
     </button>
   )
@@ -1313,12 +1337,12 @@ function Workbench({
           <em />
           <button
             className="assistant"
-            aria-label="AI 工程分析"
-            onClick={() => open('research')}
-            title="AI 工程分析"
+            aria-label="打开 AI 工程师"
+            onClick={() => open('coach')}
+            title="AI 工程师"
           >
             <MessageSquareText size={17} />
-            <span>AI</span>
+            <span>{en ? 'AI guide' : 'AI 引导'}</span>
           </button>
           <AppearanceMenu />
           <button title="设置" aria-label="设置" onClick={() => open('preferences')}>
@@ -1392,7 +1416,7 @@ function Workbench({
             </div>
           ) : s && m ? (
             <>
-              <div className="guide">
+              <div className="guide" key={s.id}>
                 <div className="engineerLine">
                   <button onClick={() => open('coach')}>
                     <Sparkles size={14} />
@@ -1402,7 +1426,7 @@ function Workbench({
                     用量 ↗
                   </button>
                 </div>
-                <TaskStrip p={p} show={() => open('coach')} />
+                <TaskStrip p={p} follow={follow.current} stop={follow.stop} show={() => open('coach')} />
                 <div className="stepNum between">
                   <h1>{stepTitle(s)}</h1>
                   <button
