@@ -48,6 +48,7 @@ import {
   padPoints,
   samePoint,
 } from './model'
+import { launch } from './launch'
 import { Workspace } from './Workspace'
 import {
   Editor,
@@ -240,11 +241,15 @@ function Workbench({
   initial,
   initialShell,
   warning,
+  onReady,
 }: {
   initial: Project
   initialShell?: Group
   warning: string
+  onReady: () => void
 }) {
+  // Workspace draws its first frame in a layout effect before this effect runs.
+  useEffect(onReady, [onReady])
   const [p, store] = useState(initial),
     [panel, setPanel] = useState<Panel>(),
     [device, setDevice] = useState<DeviceConfig>({
@@ -682,7 +687,14 @@ function Workbench({
           <button className="hamb" title="测试流程" onClick={() => toggleLeft(!left)}>
             <PanelLeft size={19} />
           </button>
-          <img src="/probe.svg?v=1.0.1" alt="" />
+          <button
+            className="brand-mark"
+            title="重播启动动画"
+            aria-label="重播启动动画"
+            onClick={() => void launch()}
+          >
+            <img src="/probe.svg?v=1.1.0" alt="" />
+          </button>
           <b>Probe</b>
           <em />
           <button className="project" onClick={() => open('projects')} title="切换工程">
@@ -956,7 +968,8 @@ async function aligned(file?: File, a: Alignment = centered) {
   model.rotation.z = (a.angle * Math.PI) / 180
   return model
 }
-async function boot() {
+export async function boot(stage: (message: string) => void) {
+  stage('正在恢复本地工程…')
   let p = project(demoSession(), 'demo'),
     shell: Group | undefined,
     warning = ''
@@ -966,12 +979,19 @@ async function boot() {
     warning = '本机存储不可用，记录临时保留。'
   }
   try {
+    if (p.file) stage('正在载入结构模型…')
     shell = await aligned(p.file, p.offset)
   } catch {
     warning = '结构模型载入失败，请重新选择。'
   }
-  createRoot(document.getElementById('root')!).render(
-    <Workbench initial={p} initialShell={shell} warning={warning} />
-  )
+  stage('正在绘制电路板…')
+  await new Promise<void>((ready, reject) => {
+    const root = createRoot(document.getElementById('root')!, {
+      onUncaughtError(error) {
+        console.error(error)
+        reject(error)
+      },
+    })
+    root.render(<Workbench initial={p} initialShell={shell} warning={warning} onReady={ready} />)
+  })
 }
-boot()

@@ -45,7 +45,7 @@ SENSITIVE = re.compile(
     rb"(?i)(?:[a-z]:[\\/]+users[\\/]|/home/[a-z0-9_.-]+/|/mnt/[a-z]/|\\\\wsl\.localhost"
     rb"|-----BEGIN [A-Z ]*PRIVATE KEY|(?:sk-|ghp_|github_pat_)[a-z0-9_-]{24,})"
 )
-ASSET = re.compile(r"(?:index|occt\.worker|occt-import-js|mechanical|three|artwork|vendor|Board)"
+ASSET = re.compile(r"(?:index|main|occt\.worker|occt-import-js|mechanical|three|artwork|vendor|Board)"
                    r"-[a-zA-Z0-9_-]{8,}\.(?:js|css|wasm)")
 
 

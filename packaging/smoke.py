@@ -5,6 +5,7 @@ from http.client import HTTPConnection
 from http.server import ThreadingHTTPServer
 import json
 from pathlib import Path
+import re
 import sys
 from threading import Thread
 
@@ -40,7 +41,20 @@ def smoke():
                 conn.close()
 
         try:
-            assert b"<html" in request("/").lower()
+            html = request("/")
+            assert b"<html" in html.lower() and b'id="launch"' in html
+            assert b'class="mark-stem"' in html and b'class="mark-pulse"' in html
+            assets = root / "dist" / "assets"
+            for prefix in ("index", "main"):
+                for extension in ("css", "js"):
+                    asset, = assets.glob(f"{prefix}-*.{extension}")
+                    if prefix == "index":
+                        assert asset.name.encode() in html
+                    assert request("/assets/" + asset.name) == asset.read_bytes()
+            entry = next(assets.glob("index-*.js")).read_bytes()
+            for ext in ("js", "css"):
+                name, = set(re.findall(rb"main-[\w-]+\." + ext.encode(), entry))
+                assert (assets / name.decode()).is_file()
             assert (root / "CreateShortcut.cmd").is_file()
             assert request("/probe.ico") == (root / "public/probe.ico").read_bytes()
             assert request("/probe.png").startswith(b"\x89PNG")

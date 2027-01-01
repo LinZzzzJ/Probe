@@ -1,0 +1,331 @@
+/* The splash is present in the document before the workbench bundle loads. */
+#launch {
+  --settle: cubic-bezier(0.2, 0.75, 0.2, 1);
+  --badge: clamp(88px, 16vmin, 134px);
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: #101a2c;
+  font:
+    14px/1.4 'Segoe UI',
+    'PingFang SC',
+    'Microsoft YaHei UI',
+    sans-serif;
+  text-align: center;
+  user-select: none;
+}
+#launch[hidden],
+#launch [hidden] {
+  display: none;
+}
+.launch-paper {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 38%, #edf6ff 0%, #f8fbff 39%, #fff 75%);
+}
+.launch-lockup {
+  position: relative;
+  margin-bottom: 3vh;
+}
+.launch-axis {
+  position: relative;
+  width: var(--badge);
+  height: var(--badge);
+  margin: auto;
+}
+.launch-axis::before {
+  content: '';
+  position: absolute;
+  width: min(115vw, 1380px);
+  height: min(84vh, 660px);
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle, #94bcea 0.85px, transparent 1.1px) center / 24px 24px;
+  mask-image: radial-gradient(ellipse, transparent 18%, #000 44%, transparent 72%);
+  opacity: 0.34;
+}
+.launch-circuit {
+  position: absolute;
+  width: clamp(720px, 92vw, 1240px);
+  height: auto;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  mask-image: linear-gradient(90deg, transparent, #000 21% 79%, transparent);
+  animation: probe-connect 1.66s ease-out both;
+}
+.launch-current use {
+  stroke-dasharray: 0.22 1.4;
+  animation: probe-flow 0.61s ease-in both;
+  filter: drop-shadow(0 0 4px #38beff);
+}
+.launch-current .launch-tip {
+  animation-name: probe-tip;
+  stroke-dasharray: 0.001 1.4;
+  stroke: #42dafe;
+  stroke-width: 5.2;
+}
+.launch-current g:last-child use {
+  animation-delay: 0.95s;
+  animation-timing-function: ease-out;
+}
+.launch-badge,
+.launch-mark,
+.launch-mark svg {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.launch-badge {
+  transform-origin: top left;
+}
+.launch-mark {
+  animation: probe-land 0.68s var(--settle) both;
+}
+.launch-mark::before {
+  content: '';
+  position: absolute;
+  inset: 23% 9% 4%;
+  background: #166ff8;
+  border-radius: 30%;
+  box-shadow:
+    0 14px 36px #1563e944,
+    0 4px 10px #0961ee30;
+}
+/* A single light ring expands from the plated contact at (253,313) in the 512px mark. */
+.launch-mark::after {
+  content: '';
+  position: absolute;
+  top: 51.76%;
+  left: 40.04%;
+  width: 18.75%;
+  height: 18.75%;
+  box-sizing: border-box;
+  border: 1.5px solid #b6ffff;
+  border-radius: 50%;
+  opacity: 0;
+  animation: probe-ring 0.46s 0.8s ease-out;
+}
+.launch-mark .mark-stem,
+.launch-mark .mark-pulse {
+  stroke-dasharray: 1;
+  animation: probe-draw 0.61s 0.22s cubic-bezier(0.54, 0, 0.24, 1) both;
+}
+.launch-mark circle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: probe-contact 0.32s 0.68s var(--settle) both;
+}
+.launch-mark .mark-pulse {
+  animation-delay: 0.81s;
+  animation-duration: 0.32s;
+}
+.launch-name {
+  margin-top: calc(var(--badge) * 0.14);
+  font:
+    700 clamp(38px, 6.4vmin, 54px) / 1.16 'Segoe UI',
+    Arial,
+    sans-serif;
+  letter-spacing: -0.056em;
+  padding-right: 0.056em;
+  animation: probe-rise 0.62s 0.46s var(--settle) both;
+}
+.launch-tagline {
+  margin-top: 10px;
+  font-size: clamp(13px, 1.8vmin, 15px);
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  padding-left: 0.22em;
+  color: #607188;
+  animation: probe-rise 0.6s 0.68s var(--settle) both;
+}
+.launch-info {
+  position: absolute;
+  bottom: clamp(18px, 8vh, 72px);
+  color: #536781;
+  font-size: 13px;
+  animation: probe-rise 0.28s 1.7s both;
+}
+#launch-retry {
+  display: block;
+  margin: 12px auto 0;
+  padding: 7px 20px;
+  color: white;
+  font: inherit;
+  border: 0;
+  border-radius: 20px;
+  background: #066dea;
+  cursor: pointer;
+}
+#launch-skip {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  outline: none;
+  background: transparent;
+  cursor: default;
+  color: #536781;
+  font: inherit;
+}
+#launch-skip span {
+  display: none;
+}
+#launch-skip:focus-visible span {
+  display: block;
+  position: absolute;
+  right: 20px;
+  bottom: 18px;
+  padding: 5px 12px;
+  border-radius: 20px;
+  outline: 2px solid #2388ff;
+}
+#launch noscript {
+  position: absolute;
+  bottom: 6px;
+}
+@keyframes probe-connect {
+  0% {
+    opacity: 0;
+  }
+  18%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes probe-ring {
+  0% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.4);
+  }
+}
+@keyframes probe-flow {
+  from {
+    stroke-dashoffset: 0.22;
+  }
+  to {
+    stroke-dashoffset: -1;
+  }
+}
+/* Both dashes travel 1.22 path lengths. Chromium requires numeric SVG offsets. */
+@keyframes probe-tip {
+  from {
+    stroke-dashoffset: 0.001;
+  }
+  to {
+    stroke-dashoffset: -1.219;
+  }
+}
+@keyframes probe-land {
+  0% {
+    opacity: 0;
+    transform: translateY(7px) scale(0.78);
+  }
+  72% {
+    opacity: 1;
+    transform: scale(1.026);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes probe-draw {
+  0% {
+    opacity: 0;
+    stroke-dashoffset: 1;
+  }
+  6% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes probe-contact {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes probe-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+#launch.still *,
+#launch.still .launch-mark::after {
+  animation: none;
+}
+#launch.still .launch-current {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  #launch:not(.replay) *,
+  #launch:not(.replay) .launch-mark::after {
+    animation: none;
+  }
+  #launch:not(.replay) .launch-current {
+    display: none;
+  }
+}
+@media (max-height: 440px) {
+  #launch {
+    --badge: 20vh;
+  }
+  .launch-name {
+    font-size: 32px;
+  }
+  .launch-tagline {
+    display: none;
+  }
+  .launch-info {
+    bottom: 10px;
+  }
+}
+#launch.leaving .launch-paper,
+#launch.leaving .launch-axis::before,
+#launch.leaving .launch-circuit,
+#launch.leaving .launch-name,
+#launch.leaving .launch-tagline {
+  animation: probe-out 0.26s ease-in-out both;
+}
+#launch.leaving .launch-paper {
+  animation-duration: 0.43s;
+}
+#launch.leaving .launch-mark::before {
+  transition: opacity 0.22s;
+  opacity: 0;
+}
+@keyframes probe-out {
+  to {
+    opacity: 0;
+  }
+}
+#root[inert] .brand-mark {
+  visibility: hidden;
+}
+#launch.leaving + #root .brand > b {
+  animation: probe-rise 0.18s 0.24s ease-out both;
+}

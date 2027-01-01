@@ -56,6 +56,16 @@ class LocalServer(TestCase):
                 self.assertEqual(self.request('/api/measure', {}, **header)[0], 403)
             measure.assert_not_called()
 
+    def test_missing_launch_asset_is_not_cached(self):
+        conn = HTTPConnection("127.0.0.1", self.http.server_port, timeout=5)
+        try:
+            conn.request("GET", "/assets/main-missing.js")
+            response = conn.getresponse()
+            self.assertEqual(response.status, 404)
+            self.assertEqual(response.getheader("Cache-Control"), "no-store")
+        finally:
+            conn.close()
+
     def test_no_config_access(self):
         for path in ['/../.openexp.local.json', '/%2E%2E/run.py', '/.openexp.local.json']:
             self.assertEqual(self.request(path)[0], 404)

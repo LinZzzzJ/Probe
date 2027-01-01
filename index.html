@@ -9,12 +9,85 @@
       href="/probe.ico"
       sizes="16x16 20x20 24x24 32x32 40x40 48x48 64x64 96x96 128x128 256x256"
     />
-    <link rel="icon" type="image/svg+xml" href="/probe.svg?v=1.0.1" sizes="any" />
+    <link rel="icon" type="image/svg+xml" href="/probe.svg?v=1.1.0" sizes="any" />
     <link rel="apple-touch-icon" href="/probe.png" />
+    <link rel="stylesheet" href="/src/launch.css" />
     <title>Probe · 电路调试工作台</title>
   </head>
   <body style="margin: 0">
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <section id="launch" aria-label="Probe 启动">
+      <div class="launch-paper"></div>
+      <div class="launch-lockup" aria-hidden="true">
+        <div class="launch-axis">
+          <svg
+            class="launch-circuit"
+            viewBox="0 0 1120 320"
+            fill="none"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <defs>
+              <linearGradient id="track" gradientUnits="userSpaceOnUse" x1="0" x2="1120">
+                <stop stop-color="#b0d8ff" stop-opacity="0" />
+                <stop offset=".28" stop-color="#579dff" />
+                <stop offset=".5" stop-color="#1d80ff" />
+                <stop offset=".72" stop-color="#579dff" />
+                <stop offset="1" stop-color="#b0d8ff" stop-opacity="0" />
+              </linearGradient>
+              <path id="trace-in" pathLength="1" d="M0 198H212L250 160H560" />
+              <path id="trace-out" pathLength="1" d="M560 160H820L858 122H1120" />
+            </defs>
+            <g stroke="url(#track)" stroke-width="1.5">
+              <path
+                opacity=".32"
+                d="M0 112H176L202 86H309L355 132H451M0 240H221L273 188H363L416 241H450
+                M0 215H219L260 174H379L409 204H474M0 66H312L361 115H391
+                M1120 153H948L916 185H782L744 223H687M1120 106H852L812 146H747L713 112H665
+                M1120 214H972L938 248H810L787 225H762M1120 77H927L892 42H835L770 107H748"
+              />
+              <g opacity=".62">
+                <use href="#trace-in" />
+                <use href="#trace-out" />
+              </g>
+            </g>
+            <g fill="#fff" stroke="#b6d7ff" stroke-width="1.7">
+              <circle cx="451" cy="132" r="4.2" />
+              <circle cx="391" cy="115" r="3.2" />
+              <circle cx="450" cy="241" r="4.2" />
+              <circle cx="474" cy="204" r="3" />
+              <circle cx="687" cy="223" r="4" />
+              <circle cx="665" cy="112" r="4" />
+              <circle cx="762" cy="225" r="3.2" />
+              <circle cx="748" cy="107" r="3" />
+            </g>
+            <g class="launch-current" stroke="#1483ff" stroke-width="2.6">
+              <g>
+                <use href="#trace-in" />
+                <use href="#trace-in" class="launch-tip" />
+              </g>
+              <g>
+                <use href="#trace-out" />
+                <use href="#trace-out" class="launch-tip" />
+              </g>
+            </g>
+          </svg>
+          <div class="launch-badge">
+            <div class="launch-mark"><!--probe-mark--></div>
+          </div>
+        </div>
+        <div class="launch-name">Probe</div>
+        <div class="launch-tagline">电路调试工作台</div>
+      </div>
+      <div class="launch-info">
+        <span role="status">正在启动 Probe…</span>
+        <button type="button" id="launch-retry" hidden>重新加载</button>
+      </div>
+      <button type="button" id="launch-skip" aria-label="跳过启动动画">
+        <span>跳过动画 · Esc</span>
+      </button>
+      <noscript>请启用 JavaScript 后重新打开 Probe。</noscript>
+    </section>
+    <div id="root" inert></div>
+    <script type="module" src="/src/entry.ts"></script>
   </body>
 </html>

@@ -15,10 +15,11 @@ set "PROBE_SHORTCUT_ROOT=%~dp0"
   "$link.Arguments = '';" ^
   "$link.WorkingDirectory = $root;" ^
   "$link.IconLocation = $icon + ',0';" ^
+  "$link.WindowStyle = 7;" ^
   "$link.Description = 'Probe - PCB debug workbench';" ^
   "$link.Save();" ^
   "$saved = $shell.CreateShortcut($path);" ^
-  "if ($saved.TargetPath -ne $target -or -not $saved.IconLocation.StartsWith($icon + ',')) { throw 'Could not verify Probe.lnk' }" ^
+  "if ($saved.TargetPath -ne $target -or $saved.WindowStyle -ne 7 -or -not $saved.IconLocation.StartsWith($icon + ',')) { throw 'Could not verify Probe.lnk' }" ^
   "Write-Output ('Created: ' + $path)"
 if errorlevel 1 exit /b 1
 exit /b 0

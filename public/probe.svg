@@ -30,9 +30,9 @@
   <use href="#tile" fill="url(#blue)"/>
   <use href="#tile" fill="url(#light)" stroke="url(#rim)" stroke-width="4"/>
   <g fill="none" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M137 387L170 154Q175 117 212 117H296C442 117 417 313 271 313H251" stroke="url(#ink)" stroke-width="64"/>
+    <path class="mark-stem" pathLength="1" d="M137 387L170 154Q175 117 212 117H296C442 117 417 313 271 313H251" stroke="url(#ink)" stroke-width="64"/>
     <circle cx="253" cy="313" r="48" fill="#fff"/>
     <circle cx="253" cy="313" r="20.5" fill="#0765f0"/>
-    <path d="M221 214H236L257 183L276 244L295 214H313" stroke="url(#signal)" stroke-width="21"/>
+    <path class="mark-pulse" pathLength="1" d="M221 214H236L257 183L276 244L295 214H313" stroke="url(#signal)" stroke-width="21"/>
   </g>
 </svg>

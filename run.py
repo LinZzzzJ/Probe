@@ -66,7 +66,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Referrer-Policy", "no-referrer")
         worker = bool(re.fullmatch(r'/assets/occt\.worker-[a-z0-9A-Z_-]+\.js', self.path))
         self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-eval'; object-src 'none'" if worker else "default-src 'self'; img-src 'self' data: blob:; connect-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'")
-        self.send_header("Cache-Control", "no-store" if self.path.startswith("/api") or mime.startswith("text/html") else "private, max-age=1800")
+        # A missing bundle can become available on retry. Never cache a failed fetch.
+        cacheable = code == 200 and not self.path.startswith("/api") and not mime.startswith("text/html")
+        self.send_header("Cache-Control", "private, max-age=1800" if cacheable else "no-store")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -90,7 +92,7 @@ class Handler(BaseHTTPRequestHandler):
             from server import instruments
             return self.reply(200, instruments.status())
         if path == "/api/health":
-            return self.reply(200, {"product": "Probe", "version":"1.0.1"})
+            return self.reply(200, {"product": "Probe", "version":"1.1.0"})
         if path == "/favicon.ico":
             path = "/probe.ico"
         if path == "/api/example":

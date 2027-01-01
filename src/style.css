@@ -159,6 +159,9 @@ nav,
   min-width: 0;
   flex: 1;
 }
+.brand-mark {
+  flex: none;
+}
 .brand img {
   width: 34px;
   height: 34px;
@@ -1434,7 +1437,7 @@ summary {
     padding: 0 8px;
   }
   .project,
-  .brand img,
+  .brand-mark,
   nav button:first-child {
     display: none;
   }

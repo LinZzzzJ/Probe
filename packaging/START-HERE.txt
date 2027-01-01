@@ -6,6 +6,8 @@ Probe · Windows x64
 4. 退出时，在命令行窗口按 Ctrl+C。仅关闭界面会保留本地服务。
 
 双击 CreateShortcut.cmd 可在本文件夹内生成 Probe.lnk。移动目录后可重新生成，不在桌面创建快捷方式。
+通过快捷方式启动时，服务窗口会最小化，可从任务栏还原。
+点击启动画面或按 Esc 可跳过动画。点工作台左上角的蓝色图标可重播。
 
 若默认端口被其他程序占用，请在此文件夹打开 PowerShell，运行
 .\runtime\python.exe -I -B .\run.py --desktop --port 8740
