@@ -4,7 +4,7 @@ import {
   ChevronRight,
   RefreshCw,
   Settings2,
-  Sparkles,
+  Send,
   FileUp,
   Trash2,
   Folder,
@@ -35,6 +35,9 @@ import {
   samePoint,
   componentLocation,
 } from './model'
+import { deviation, measurementContext, type nextCheck } from './diagnostics'
+import { stepTitle } from './labels'
+import './diagnostics.css'
 import { discard, download, parse, recent, type Project, type Alignment, centered } from './storage'
 
 export function Dialog({
@@ -42,12 +45,14 @@ export function Dialog({
   children,
   close,
   wide = false,
+  drawer = false,
   locked = false,
 }: {
   title: string
   children: ReactNode
   close: () => void
   wide?: boolean
+  drawer?: boolean
   locked?: boolean
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -60,7 +65,7 @@ export function Dialog({
     <dialog
       ref={dialog}
       aria-label={title}
-      className={wide ? 'wide' : ''}
+      className={drawer ? 'drawer' : wide ? 'wide' : ''}
       onCancel={(e) => {
         e.preventDefault()
         if (!locked) close()
@@ -211,17 +216,28 @@ export function AiDialog({
   step,
   reading,
   device,
+  previous = false,
+  check,
+  go,
 }: {
   config: ApiConfig
   apply: (a: ApiConfig) => void
   ask: boolean
   step?: Step
   reading?: number
+  previous?: boolean
+  check?: ReturnType<typeof nextCheck>
+  go?: (i: number) => void
   device: DeviceConfig
 }) {
   const [a, set] = useState(config),
-    [settings, setup] = useState(!ask || !config.model || !config.baseUrl)
-  const [q, question] = useState('分析这一步的测量结果，解释判定依据并建议下一步。')
+    [settings, setup] = useState(!ask)
+  const [share, include] = useState(true)
+  const connected = !!(a.baseUrl.trim() && a.model.trim())
+  const context = measurementContext(step, reading, device, previous)
+  const state = step && reading !== undefined ? judge(step, reading) : undefined
+  const offset = step && deviation(step, reading)
+  const [q, question] = useState('')
   const [busy, wait] = useState(false),
     [result, show] = useState(''),
     [error, fail] = useState('')
@@ -235,28 +251,11 @@ export function AiDialog({
     fail('')
     show('')
     try {
-      const context = step
-        ? {
-            step: step.title,
-            module: step.group,
-            point: step.point.ref,
-            reference: pointName(step.ground),
-            net: step.point.net,
-            instrument: measurementName(step, device),
-            mode: measures[step.quantity].label,
-            expected: limits(step),
-            value: reading,
-            unit: units(step),
-            status: reading === undefined ? '未测量' : judge(step, reading),
-            source: sources[device.mode],
-            notes: [step.note, step.basis].filter(Boolean).join(' '),
-          }
-        : {}
       const r = await api<{ answer: string }>('ai', {
         ...a,
         action: test ? 'test' : 'ask',
         question: test ? undefined : q,
-        context: test ? undefined : context,
+        context: test || !share ? undefined : context,
       })
       show(r.answer)
     } catch (e) {
@@ -318,6 +317,30 @@ export function AiDialog({
         </>
       ) : (
         <>
+          {step && (
+            <section className="localFact">
+              <small>
+                本地判定 · {sources[device.mode]}
+                {previous ? ' · 上次记录' : ''}
+              </small>
+              <h3>{stepTitle(step)}</h3>
+              <div className="between">
+                <strong>{reading === undefined ? '未测量' : pretty(reading) + ' ' + units(step)}</strong>
+                <b className={state === '异常' ? 'error' : state === '通过' ? 'green' : ''}>{state}</b>
+              </div>
+              <small>
+                {pointName(step.point)}　·　范围 {limits(step)}
+              </small>
+              {offset && <b className="error">{offset}</b>}
+              {offset && step.troubleshoot && <p>{step.troubleshoot}</p>}
+              {offset && check && (
+                <button className="link" onClick={() => go?.(check.index)}>
+                  回查 {check.title} · {check.point.ref}
+                  <ChevronRight size={14} />
+                </button>
+              )}
+            </section>
+          )}
           <button
             className="row"
             disabled={busy}
@@ -327,28 +350,66 @@ export function AiDialog({
               fail('')
             }}
           >
-            <Sparkles size={17} />
-            {a.model}
             <Settings2 size={16} />
+            <span>{connected ? a.model : '设置模型'}</span>
+            <ChevronRight size={15} />
           </button>
-          <div className="info">
-            {step
-              ? step.title +
-                '  ·  ' +
-                (reading === undefined ? '未测量' : pretty(reading) + ' ' + units(step)) +
-                '  ·  ' +
-                sources[device.mode]
-              : '未选择测量步骤'}
-          </div>
-          <label>
-            向 AI 提问
-            <textarea maxLength={2000} rows={3} value={q} onChange={(e) => question(e.target.value)} />
-          </label>
-          <p>只向 {a.baseUrl} 发送本次问题和当前步骤的测点、读数、仪表类型与判据。模型无权操作设备。</p>
+          {connected && (
+            <>
+              <div className="pills suggestions">
+                {[
+                  ['判定依据', '这次读数符合设计要求吗？依据是什么？'],
+                  ['排查顺序', '按现有测点和读数，建议先核对哪一项？'],
+                  ['测量条件', '这个测点需要核实哪些测量条件？'],
+                ].map(([label, text]) => (
+                  <button
+                    key={label}
+                    className={q === text ? 'choice' : ''}
+                    disabled={busy}
+                    onClick={() => question(text)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <textarea
+                aria-label="提问"
+                placeholder="输入问题"
+                maxLength={2000}
+                disabled={busy}
+                rows={3}
+                value={q}
+                onChange={(e) => question(e.target.value)}
+              />
+              {step && (
+                <label className="shareToggle">
+                  <input
+                    type="checkbox"
+                    checked={share}
+                    onChange={(e) => include(e.target.checked)}
+                    disabled={busy}
+                  />
+                  附带本次测量摘要
+                </label>
+              )}
+              {share && step && (
+                <details className="contextPreview">
+                  <summary>预览发送内容</summary>
+                  <pre>{JSON.stringify(context, null, 2)}</pre>
+                </details>
+              )}
+              <p>发送至 {a.baseUrl}。模型仅提供建议，不能操作仪器。</p>
+            </>
+          )}
         </>
       )}
       {error && <p className="error">{error}</p>}
-      {result && <div className="answer">{result}</div>}
+      {result && (
+        <div className="modelReply" role="status">
+          {!settings && <small>模型建议 · {a.model}</small>}
+          <div className="answer">{result}</div>
+        </div>
+      )}
       <footer>
         {settings ? (
           <>
@@ -360,7 +421,7 @@ export function AiDialog({
               {busy ? '测试中…' : '测试连接'}
             </button>
             <button
-              disabled={busy}
+              disabled={busy || (ask && !connected)}
               className="primary"
               onClick={() => {
                 apply(a)
@@ -374,13 +435,26 @@ export function AiDialog({
               {ask ? '继续' : '保存配置'}
             </button>
           </>
-        ) : (
+        ) : connected ? (
           <button disabled={busy || !q.trim()} className="primary" onClick={() => send(false)}>
-            <Sparkles size={17} />
-            {busy ? '分析中…' : '发送并分析'}
+            <Send size={16} />
+            {busy ? '分析中…' : '发送'}
           </button>
-        )}
+        ) : null}
       </footer>
+      {settings && ask && (
+        <button
+          className="link"
+          onClick={() => {
+            set(config)
+            setup(false)
+            show('')
+            fail('')
+          }}
+        >
+          返回本地判定
+        </button>
+      )}
     </>
   )
 }

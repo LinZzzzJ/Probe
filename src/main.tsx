@@ -48,6 +48,7 @@ import {
   samePoint,
 } from './model'
 import { groupTitle, stepTitle, stepNote } from './labels'
+import { deviation, nextCheck, previousFault } from './diagnostics'
 import { Instrument } from './MeterPanel'
 import { AppearanceMenu } from './AppearanceMenu'
 import { launch } from './launch'
@@ -85,7 +86,7 @@ const titles: Record<Panel, string> = {
   projects: '工程管理',
   device: '仪器设置',
   settings: '模型设置',
-  ai: 'AI 助手',
+  ai: '测量分析',
   explore: '电路浏览',
   report: '调试报告',
   mechanical: '机械结构',
@@ -268,10 +269,10 @@ function Workbench({
   const verdict = s && value !== undefined ? judge(s, value) : undefined
   const last = s ? latest(history, s) : undefined
   useEffect(() => {
-    if (!demo) return
+    if (!demo || panel === 'ai') return
     const timer = window.setInterval(() => time((n) => n + 1), 750)
     return () => clearInterval(timer)
-  }, [demo])
+  }, [demo, panel])
   useEffect(() => {
     let active = true
     saved('保存中')
@@ -442,6 +443,8 @@ function Workbench({
     s.ground.net !== s.point.net &&
     pins.some((a) => samePoint(s.point, a)) &&
     pins.some((a) => samePoint(s.ground!, a))
+  const previous = previousFault(s, last, device)
+  const check = s && nextCheck(s, steps)
   const problem = verdict === '异常'
   const content: Partial<Record<Panel, () => ReactNode>> = {
     projects: () => (
@@ -488,7 +491,10 @@ function Workbench({
         ask
         apply={applyConfig}
         step={found ? undefined : s}
-        reading={found ? undefined : value}
+        reading={found ? undefined : (value ?? previous)}
+        previous={value === undefined && previous !== undefined}
+        check={check}
+        go={go}
         device={device}
       />
     ),
@@ -877,14 +883,27 @@ function Workbench({
                     请先指定参考地
                   </button>
                 )}
-                {(problem || (live && hardware === undefined && last?.verdict === '异常')) && (
-                  <div className="alert">
-                    {s.troubleshoot || '请核对测量设置、表笔接触和判定标准。'}
-                    {s.next && (
-                      <button onClick={() => go(steps.findIndex((t) => t.title === s.next))}>
-                        回查{s.next} →
+                {(problem || (value === undefined && previous !== undefined)) && (
+                  <div className="alert diagnosis">
+                    <strong>
+                      {value === undefined ? '上次记录 · ' : ''}
+                      {deviation(s, value ?? previous)}
+                    </strong>
+                    {s.sample !== undefined && s.point.net === '3V3'
+                      ? '检查 U2 输入，再核对使能和负载。'
+                      : s.troubleshoot || '核对接线、模式和判据。'}
+                    <div className="checkActions">
+                      {check && (
+                        <button onClick={() => go(check.index)}>
+                          回查 {check.point.ref} · {check.title}
+                          <ChevronRight size={13} />
+                        </button>
+                      )}
+                      <button onClick={() => open('ai')}>
+                        分析
+                        <ChevronRight size={13} />
                       </button>
-                    )}
+                    </div>
                   </div>
                 )}
               </div>
@@ -973,6 +992,7 @@ function Workbench({
       {panel && (
         <Dialog
           key={panel}
+          drawer={panel === 'ai'}
           wide={panel === 'report' || panel === 'explore'}
           title={titles[panel]}
           close={close}
