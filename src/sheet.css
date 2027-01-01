@@ -20,6 +20,22 @@ dialog:has(.sheetView) {
   display: block;
   min-width: 460px;
 }
+.vision {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 16px;
+  min-width: 0;
+}
+.boardPhoto .aim {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 42px;
+  height: 42px;
+  border: 3px solid #ffb423;
+  box-shadow: 0 0 0 2px #222c;
+  border-radius: 50%;
+  pointer-events: none;
+}
 .boardPhoto {
   position: relative;
   width: fit-content;

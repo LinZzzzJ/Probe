@@ -1,5 +1,7 @@
 """Stateless, opt-in text advice for one Probe measurement. No instrument access."""
 
+import base64
+import binascii
 import http.client
 import json
 import math
@@ -175,6 +177,19 @@ def ask(payload: dict) -> dict:
         system, prompt, keys = study.request(payload, _text(payload, "question", "问题", 2000))
     else:
         system, prompt = _SYSTEM, _prompt(payload, testing)
+    if review and payload.get("task") == "vision":
+        data = payload.get("image")
+        if payload.get("consent") is not True or not isinstance(data, str) or len(data) > 3500000:
+            raise ValueError("请预览并确认发送本次照片。")
+        try:
+            blob = base64.b64decode(data, validate=True)
+        except (binascii.Error, ValueError):
+            raise ValueError("照片数据无效。") from None
+        if not blob.startswith(b"\xff\xd8\xff") or not blob.endswith(b"\xff\xd9"):
+            raise ValueError("请输入 JPEG 预览图。")
+        part = ({"type": "image", "source": {"type":"base64", "media_type":"image/jpeg", "data":data}}
+                if anthropic else {"type":"image_url", "image_url":{"url":"data:image/jpeg;base64,"+data}})
+        prompt = [part, {"type":"text","text":prompt}]
     messages = [{"role": "user", "content": prompt}]
     body = {"model": model, "messages": messages}
     if anthropic:

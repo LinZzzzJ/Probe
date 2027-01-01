@@ -114,7 +114,7 @@ class Handler(BaseHTTPRequestHandler):
             from server import instruments
             return self.reply(200, instruments.status())
         if path == "/api/health":
-            return self.reply(200, {"product": "Probe", "version":"3.6.0"})
+            return self.reply(200, {"product": "Probe", "version":"3.7.0"})
         if path == "/favicon.ico":
             path = "/probe.ico"
         if path == "/api/example":
@@ -138,7 +138,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             self.connection.settimeout(25)
             size = int(self.headers.get('Content-Length', '0'))
-            if size <= 0 or size > (MAX if self.path in ("/api/import","/api/library") else (300000 if self.path == "/api/ai" else 65536)):
+            if size <= 0 or size > (MAX if self.path in ("/api/import","/api/library") else (3900000 if self.path == "/api/ai" else 65536)):
                 return self.reply(413, {"error":"请求过大或缺少内容"})
             body = json.loads(self.rfile.read(size))
             if not isinstance(body, dict):

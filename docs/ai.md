@@ -6,6 +6,10 @@
 
 在调试台底部点「AI 用量」按日期和模型查阅请求、延迟、Token、缓存和估算费用。测试、复核和失败请求也会计数。记录只反映当前入口最近 2000 次请求，未回传用量的请求不计入 Token 和估算。按服务主机、协议和模型配置每百万 Token 的输入输出美元单价。缓存按普通输入估算，改价后历史记录也会重算。导出 CSV 含主机名和模型名。协议字段参考 [OpenAI](https://developers.openai.com/api/reference/resources/chat) 与 [Anthropic](https://platform.claude.com/docs/en/api/messages/create)。
 
+## 实物照片
+
+「电路 → 实物对齐」可从相机取一帧或导入照片。四点对齐后选兼容视觉的模型，在线路板与背景中检查敏感内容。点生成预览只在本机处理图像。勾选并发送才会传输整张 JPEG 预览及器件摘要。模型返回的位号映射到设计中心，不表示检测到了实际焊点。协议参考 [OpenAI 图像输入](https://developers.openai.com/api/docs/guides/images-vision) 与 [Anthropic 图像输入](https://platform.claude.com/docs/en/build-with-claude/vision)。
+
 ## 工程分析
 
 顶部 AI 打开工程分析。先选择任务、输入现象，再勾选需要的依据。可选内容含当前测量、40 个已有测试项、已确认或推断的连接、12 个相关器件、最近 12 次测量、至多 6 段资料文字。可预览问题和编号。只有点击发送才向指定模型发起本次请求。注意摘要和器件型号仍可能包含机密。

@@ -113,7 +113,36 @@ export function Sheet({ board: b, pt, locate }: { board: Board; pt?: Point; loca
     </div>
   )
 }
-export function Photo({ p, update, pt }: { p: Project; update: (v: Project) => void; pt?: Point }) {
+import { Camera, Vision } from './Vision'
+export function Photo({
+  p,
+  update,
+  pt,
+  config,
+  locked,
+  settings,
+}: {
+  p: Project
+  update: (v: Project) => void
+  pt?: Point
+  config: import('./model').ApiConfig
+  locked: (v: boolean) => void
+  settings: () => void
+}) {
+  const [markAt, highlight] = useState<XY>(),
+    [busy, lock] = useState(false)
+  function wait(v: boolean) {
+    locked(v)
+    lock(v)
+  }
+  function load(f: File) {
+    choose(f)
+    set([])
+    mark(false)
+    fail('')
+    highlight(undefined)
+  }
+
   const [file, choose] = useState(p.photo?.file),
     [corners, set] = useState<XY[]>(p.photo?.corners || []),
     [url, image] = useState(''),
@@ -134,6 +163,7 @@ export function Photo({ p, update, pt }: { p: Project; update: (v: Project) => v
         板卡正面 · JPG / PNG
         <input
           type="file"
+          disabled={busy}
           accept="image/jpeg,image/png"
           onChange={(e) => {
             const next = e.target.files?.[0]
@@ -142,6 +172,7 @@ export function Photo({ p, update, pt }: { p: Project; update: (v: Project) => v
               fail('请选择 16 MiB 以内的 JPG 或 PNG')
               return
             }
+            highlight(undefined)
             choose(next)
             set([])
             mark(false)
@@ -149,6 +180,7 @@ export function Photo({ p, update, pt }: { p: Project; update: (v: Project) => v
           }}
         />
       </label>
+      {!busy && <Camera choose={load} />}
       {url && (
         <>
           <p>
@@ -170,6 +202,9 @@ export function Photo({ p, update, pt }: { p: Project; update: (v: Project) => v
                 mark(false)
               }}
             />
+            {markAt && (
+              <span className="aim" style={{ left: markAt.x * 100 + '%', top: markAt.y * 100 + '%' }} />
+            )}
             {corners.map((a, i) => (
               <i key={i} style={{ left: a.x * 100 + '%', top: a.y * 100 + '%' }}>
                 {i + 1}
@@ -189,15 +224,18 @@ export function Photo({ p, update, pt }: { p: Project; update: (v: Project) => v
           <div className="studioRow">
             <button
               onClick={() => {
+                highlight(undefined)
                 set(corners.slice(0, -1))
                 mark(false)
               }}
-              disabled={!corners.length}
+              disabled={busy || !corners.length}
             >
               撤销
             </button>
             <button
+              disabled={busy}
               onClick={() => {
+                highlight(undefined)
                 set([])
                 mark(false)
               }}
@@ -206,7 +244,7 @@ export function Photo({ p, update, pt }: { p: Project; update: (v: Project) => v
             </button>
             <button
               className="primary compact"
-              disabled={!f || !file || !!error}
+              disabled={busy || !f || !file || !!error}
               onClick={() => {
                 if (file) {
                   update({ ...p, photo: { file, corners } })
@@ -220,7 +258,18 @@ export function Photo({ p, update, pt }: { p: Project; update: (v: Project) => v
         </>
       )}
       {error && <p className="error">{error}</p>}
-      <small>照片仅保存在本机。透视投影不校正镜头畸变，器件中心仅用于定位。</small>
+      <small>默认仅在本机使用照片。透视投影不校正镜头畸变，器件中心仅用于定位。</small>
+      {f && file && !error && (
+        <Vision
+          board={b}
+          file={file}
+          corners={corners}
+          initial={config}
+          locked={wait}
+          highlight={highlight}
+          settings={settings}
+        />
+      )}
     </div>
   )
 }

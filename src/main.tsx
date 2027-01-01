@@ -693,7 +693,16 @@ function Workbench({
   const studio: StudioProps = { p, open, close, load: useProject, update: store }
   const content: Partial<Record<Panel, () => ReactNode>> = {
     sheet: () => <Sheet board={board} pt={found ?? s?.point} locate={inspect} />,
-    photo: () => <Photo p={p} update={store} pt={found ?? s?.point} />,
+    photo: () => (
+      <Photo
+        p={p}
+        update={store}
+        pt={found ?? s?.point}
+        config={config}
+        locked={wait}
+        settings={() => open('settings')}
+      />
+    ),
     library: () => <Library p={p} update={store} locate={inspect} locked={wait} />,
     topology: () => <Topology p={p} update={store} locate={inspect} />,
     research: () => (
