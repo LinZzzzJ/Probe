@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { api, type ApiConfig } from './model'
-import { presets, caption, profileId } from './profiles'
+import { assigned, presets, caption, profileId } from './profiles'
 import type { Study, Investigation } from './reasoning'
 export function Critique({
   result,
@@ -16,7 +16,9 @@ export function Critique({
   busy: boolean
 }) {
   const profiles = presets(config)
-  const [which, select] = useState(profileId(profiles.find((v) => caption(v) !== result.model) ?? config)),
+  const [which, select] = useState(
+      profileId(assigned('critique', config, profiles.find((v) => caption(v) !== result.model) ?? config))
+    ),
     [err, fail] = useState('')
   const reviewer = profiles.find((v) => profileId(v) === which)
   const prior = JSON.stringify(result.study).slice(0, 6000)

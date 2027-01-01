@@ -1,4 +1,6 @@
-import { useMemo, useState } from 'react'
+import { memories, similar, recallTopic, type Example } from './memory'
+import { recent } from './storage'
+import { useMemo, useState, useEffect } from 'react'
 import { Sparkles, ArrowRight, Check } from 'lucide-react'
 import { type Mission, agenda, decide, coachEvidence, unsafeGoal } from './mission'
 import { type ApiConfig, type Mode, sources, api, pointName, limits, requiresScope, measures } from './model'
@@ -19,8 +21,10 @@ type Door =
   | 'edit'
   | 'new'
   | 'topology'
+  | 'memory'
   | 'faultTree'
 type Props = {
+  review: (t: import('./reasoning').Topic) => void
   p: Project
   config: ApiConfig
   mode: Mode
@@ -29,7 +33,7 @@ type Props = {
   update: (p: Project) => void
   locked: (v: boolean) => void
 }
-export function Coach({ p, config, mode, open, start, update, locked }: Props) {
+export function Coach({ p, review, config, mode, open, start, update, locked }: Props) {
   const last = p.mission
   const [goal, type] = useState(last?.goal || ''),
     [question, ask] = useState(''),
@@ -40,6 +44,13 @@ export function Coach({ p, config, mode, open, start, update, locked }: Props) {
     [busy, wait] = useState(false),
     [err, fail] = useState(''),
     [answer, show] = useState<Investigation>()
+  const [others, cache] = useState<Example[]>([])
+  useEffect(() => {
+    recent()
+      .then((xs) => cache(xs.filter((x) => x.id !== p.id).flatMap(memories)))
+      .catch(() => {})
+  }, [p.id])
+  const matches = goal.trim() ? similar([...memories(p), ...others], goal).slice(0, 2) : []
   const [help, pick] = useState('')
   const resume =
     !!last &&
@@ -135,6 +146,9 @@ export function Coach({ p, config, mode, open, start, update, locked }: Props) {
         <div className="stack">
           <div className="between">
             <h3>想解决什么问题？</h3>
+            <button className="link" disabled={busy} onClick={() => open('memory')}>
+              工程记忆
+            </button>
             <button className="link" disabled={busy} onClick={() => open('faultTree')}>
               故障树 →
             </button>
@@ -166,6 +180,11 @@ export function Coach({ p, config, mode, open, start, update, locked }: Props) {
               </button>
             ))}
           </div>
+          {matches.map(({ row }, i) => (
+            <button key={i} className="link" disabled={busy} onClick={() => review(recallTopic(row, goal))}>
+              对比旧案例 · {row.mode} · {row.issue.slice(0, 20)} →
+            </button>
+          ))}
           <div className="between">
             <h3>
               测试计划 · {d.passed} / {d.total}
@@ -254,7 +273,14 @@ export function Coach({ p, config, mode, open, start, update, locked }: Props) {
                         className="primary"
                         disabled={busy || !proof.trim() || danger}
                         onClick={() => {
-                          update({ ...p, mission: { ...m, proof, active: false } })
+                          const done = { ...p, mission: { ...m, proof, active: false } }
+                          update({
+                            ...done,
+                            cases: [
+                              ...memories({ ...done, cases: [], repairs: [] }),
+                              ...(p.cases || []),
+                            ].slice(0, 100),
+                          })
                           open('report')
                         }}
                       >

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { remember, presets, forget, cleanConfig } from '../src/profiles'
+import { assigned, assign, profileId, remember, presets, forget, cleanConfig } from '../src/profiles'
 import { passages } from '../src/library'
 test('different endpoints and models have separate session keys and no persistent secrets', () => {
   const db = new Map<string, string>()
@@ -18,7 +18,12 @@ test('different endpoints and models have separate session keys and no persisten
   remember(b)
   assert.ok(![...db.values()].join('').includes('TOKEN'))
   assert.equal(presets(a)[1].apiKey, 'LOCAL_TOKEN')
+  assign('vision', profileId(b))
+  assert.equal(assigned('vision', a).apiKey, 'LOCAL_TOKEN')
+  assert.equal(assigned('coach', a), a)
+  assert.ok(![...db.values()].join('').includes('TOKEN'))
   forget(b)
+  assert.equal(assigned('vision', a), a)
   assert.equal(presets(a).length, 1)
   assert.throws(() => cleanConfig({ ...a, baseUrl: 'https://example.org/?key=token' }))
 })

@@ -1,6 +1,35 @@
 import type { ApiConfig } from './model'
 
 export const profileId = (a: ApiConfig) => JSON.stringify([a.provider, a.baseUrl, a.model])
+export const roles = {
+  coach: '步骤指导',
+  research: '工程分析',
+  spec: '手册提取',
+  vision: '视觉检查',
+  critique: '交叉复核',
+}
+const roleKey = 'probe-model-roles'
+export function roleSelections(): Record<string, string> {
+  try {
+    return JSON.parse(localStorage.getItem(roleKey) || '{}') || {}
+  } catch {
+    return {}
+  }
+}
+export function assign(role: string, id: string) {
+  if (!Object.hasOwn(roles, role)) throw Error('未知任务')
+  if (id) {
+    const [provider, baseUrl, model] = JSON.parse(id)
+    if (profileId(cleanConfig({ provider, baseUrl, model, apiKey: '' })) !== id) throw Error('无效模型')
+  }
+  const next = { ...roleSelections(), [role]: id }
+  localStorage.setItem(roleKey, JSON.stringify(next))
+  return next
+}
+export function assigned(role: keyof typeof roles, current: ApiConfig, fallback: ApiConfig = current) {
+  const id = roleSelections()[role]
+  return presets(current).find((v) => profileId(v) === id) ?? fallback
+}
 const session = new Map<string, string>()
 const key = 'probe-models-v3'
 export function cleanConfig(v: ApiConfig): ApiConfig {

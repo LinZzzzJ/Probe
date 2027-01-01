@@ -92,8 +92,13 @@ import { Specs } from './Specs'
 import { Coach, TaskStrip } from './Coach'
 import { decide, pause } from './mission'
 import { FaultTree } from './FaultTree'
+import { Memory } from './Memory'
+import { assigned } from './profiles'
+import { Roster } from './Roster'
 type Panel =
   | 'home'
+  | 'roster'
+  | 'memory'
   | 'faultTree'
   | 'coach'
   | 'specs'
@@ -125,6 +130,8 @@ type Panel =
 const titles: Record<Panel, string> = {
   search: '快速查找',
   home: '工程首页',
+  roster: '模型分工',
+  memory: '工程记忆',
   faultTree: '故障树',
   coach: 'AI 工程师',
   specs: '手册参数',
@@ -154,6 +161,8 @@ const titles: Record<Panel, string> = {
   reset: '开始新一轮测试',
 }
 const englishTitles: Record<Panel, string> = {
+  roster: 'Model routing',
+  memory: 'Engineering memory',
   faultTree: 'Fault tree',
   coach: 'AI engineer',
   specs: 'Datasheet',
@@ -698,7 +707,7 @@ function Workbench({
         p={p}
         update={store}
         pt={found ?? s?.point}
-        config={config}
+        config={assigned('vision', config)}
         locked={wait}
         settings={() => open('settings')}
       />
@@ -716,7 +725,7 @@ function Workbench({
         }}
         quick={() => open('ai')}
         p={p}
-        config={config}
+        config={assigned('research', config)}
         mode={device.mode}
         value={found ? undefined : value}
         go={go}
@@ -789,13 +798,21 @@ function Workbench({
             reference: undefined,
             investigations: [],
             trace: undefined,
+            cases: [],
             repairs: [],
           })
           open('report')
         }}
       />
     ),
-    usage: () => <Usage settings={() => open('settings')} />,
+    usage: () => (
+      <>
+        <button className="link" onClick={() => open('roster')}>
+          模型分工 →
+        </button>
+        <Usage settings={() => open('settings')} />
+      </>
+    ),
     atlas: () => (
       <Atlas
         p={p}
@@ -809,7 +826,7 @@ function Workbench({
     specs: () => (
       <Specs
         p={p}
-        config={config}
+        config={assigned('spec', config)}
         locked={wait}
         library={() => open('library')}
         settings={() => open('settings')}
@@ -826,7 +843,8 @@ function Workbench({
       <Coach
         p={p}
         mode={device.mode}
-        config={config}
+        review={investigate}
+        config={assigned('coach', config)}
         open={open}
         locked={wait}
         update={store}
@@ -844,6 +862,8 @@ function Workbench({
     faultTree: () => (
       <FaultTree p={p} mode={device.mode} go={go} review={investigate} link={() => open('topology')} />
     ),
+    memory: () => <Memory p={p} review={investigate} quality={() => open('quality')} />,
+    roster: () => <Roster config={config} settings={() => open('settings')} />,
     home: () => <Hub {...studio} locked={wait} />,
     preferences: () => (
       <Preferences
@@ -940,6 +960,9 @@ function Workbench({
         <button className="link" onClick={() => open('quality')}>
           良品对比与故障库 →
         </button>
+        <button className="link" onClick={() => open('memory')}>
+          工程记忆 →
+        </button>
         <Report session={p} go={go} />
       </>
     ),
@@ -968,7 +991,14 @@ function Workbench({
         />
       </>
     ),
-    settings: () => <AiDialog config={config} ask={false} apply={applyConfig} step={s} device={device} />,
+    settings: () => (
+      <>
+        <button className="link" onClick={() => open('roster')}>
+          模型分工 →
+        </button>
+        <AiDialog config={config} ask={false} apply={applyConfig} step={s} device={device} />
+      </>
+    ),
     edit: () => edit(s),
     new: () => edit(),
     read: () =>
@@ -1081,6 +1111,7 @@ function Workbench({
               pending: undefined,
               trace: undefined,
               investigations: [],
+              cases: [],
               repairs: [],
               conditions: undefined,
               reference: undefined,

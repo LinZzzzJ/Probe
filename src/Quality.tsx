@@ -49,6 +49,7 @@ export function Quality({
         id: crypto.randomUUID(),
         conditions: { ...setup, serial: next.trim() },
         history: [],
+        cases: [],
         repairs: [],
         trace: undefined,
         investigations: [],

@@ -113,6 +113,12 @@ const contents = z.object({
   sequence: z.array(text).max(5000).optional(),
   conditions: conditions.optional(),
   reference: z.object({ conditions, when: text, rows: z.array(entry) }).optional(),
+  cases: z
+    .array(
+      z.object({ origin: text, issue: text, point: text, action: text, mode: text, proof: text, when: text })
+    )
+    .max(100)
+    .optional(),
   repairs: z
     .array(z.object({ when: text, point: text, issue: text, action: text, state: text, serial: text }))
     .optional(),

@@ -8,6 +8,8 @@ export type Destination =
       kind: 'command'
       panel:
         | 'home'
+        | 'roster'
+        | 'memory'
         | 'faultTree'
         | 'coach'
         | 'specs'
@@ -51,6 +53,8 @@ export function buildIndex(board: Board, steps: Step[], pins: Point[]) {
     )
   )
   const actions: Match[] = [
+    item('模型分工', '为不同任务选择服务', { kind: 'command', panel: 'roster' }, '模型 分工 视觉'),
+    item('工程记忆', '历史排查与团队案例', { kind: 'command', panel: 'memory' }, '记忆 案例 检索'),
     item('故障树', '比较异常解释与反例', { kind: 'command', panel: 'faultTree' }, '假设 故障树 排查'),
     item('AI 工程师', '输入目标，逐步调试', { kind: 'command', panel: 'coach' }, '新手 带我调试 向导 排查'),
     item(
