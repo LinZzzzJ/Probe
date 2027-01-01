@@ -97,9 +97,11 @@ import { Memory } from './Memory'
 import { assigned } from './profiles'
 import { Roster } from './Roster'
 import { Bench } from './Bench'
+import { Pilot } from './Pilot'
 type Panel =
   | 'home'
   | 'bench'
+  | 'pilot'
   | 'roster'
   | 'memory'
   | 'faultTree'
@@ -133,6 +135,7 @@ type Panel =
 const titles: Record<Panel, string> = {
   search: '快速查找',
   home: '工程首页',
+  pilot: 'AI 调试向导',
   bench: '仪器管理中心',
   roster: '模型分工',
   memory: '工程记忆',
@@ -165,6 +168,7 @@ const titles: Record<Panel, string> = {
   reset: '开始新一轮测试',
 }
 const englishTitles: Record<Panel, string> = {
+  pilot: 'Guided debugging',
   bench: 'Instrument center',
   roster: 'Model routing',
   memory: 'Engineering memory',
@@ -891,6 +895,32 @@ function Workbench({
     ),
     memory: () => <Memory p={p} review={investigate} quality={() => open('quality')} />,
     roster: () => <Roster config={config} settings={() => open('settings')} />,
+    pilot: () => (
+      <Pilot
+        p={p}
+        config={assigned('pilot', config, assigned('bench', config))}
+        lock={wait}
+        link={open}
+        save={(entries, goal, proof, start) => {
+          const history = [...p.history, ...entries]
+          store({
+            ...p,
+            history,
+            pending: undefined,
+            mission: {
+              start,
+              end: history.length,
+              goal,
+              mode: history.at(-1)!.mode,
+              active: false,
+              order: p.steps.map((s) => s.id),
+              proof: proof || undefined,
+            },
+          })
+          notify('已保存本轮读数')
+        }}
+      />
+    ),
     bench: () => (
       <Bench
         mentor={{
@@ -1380,9 +1410,9 @@ function Workbench({
           <em />
           <button
             className="assistant"
-            aria-label="打开 AI 工程师"
-            onClick={() => open('coach')}
-            title="AI 工程师"
+            aria-label="打开 AI 调试向导"
+            onClick={() => open('pilot')}
+            title="AI 调试向导"
           >
             <MessageSquareText size={17} />
             <span>{en ? 'AI guide' : 'AI 引导'}</span>

@@ -174,3 +174,21 @@ else:
 events.clear()
 assert run(example(("DM3068", "dm3068.identify")))["status"] == "success"
 assert events.count("close") == 1
+
+guided = example(
+    ("DM3068", "measure_voltage"),
+    ("DP832", "measure_voltage"),
+    ("DP832", "measure_current"),
+    ("DS1054Z", "measure_vpp"),
+)
+script(dict(guided, guided=True), lib, False)
+for unsafe in [
+    example(("DP832", "set_voltage")),
+    example(("DM3068", "measure_resistance"), ("DP832", "measure_voltage")),
+]:
+    try:
+        script(dict(unsafe, guided=True), lib, False)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("invalid guided operation")

@@ -134,6 +134,21 @@ def script(plan, catalog, demo, *, enforce=True):
             if not isinstance(params, dict) or set(params) != set(op["params"]):
                 raise ValueError("参数不匹配。")
             validate_values(params)
+            if plan.get("guided"):
+                permitted = {
+                    "数字万用表": {"measure_voltage", "measure_resistance"},
+                    "示波器": {"measure_frequency", "measure_vpp"},
+                    "直流电源": {"measure_voltage", "measure_current"},
+                }
+                if (
+                    op["mode"] != "query"
+                    or key not in permitted.get(d["kind"], set())
+                    or set(params) - {"channel"}
+                    or len(steps) > 4
+                ):
+                    raise ValueError("引导模式只允许已登记的只读测量。")
+                if any(s.get("op") == "measure_resistance" for s in steps) and len(steps) > 1:
+                    raise ValueError("电阻检查必须在确认断电后单独执行。")
             if enforce and not demo and op["sensitive"]:
                 from bench_guard import check_output
 

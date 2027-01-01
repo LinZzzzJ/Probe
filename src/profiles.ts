@@ -4,6 +4,7 @@ export const profileId = (a: ApiConfig) => JSON.stringify([a.provider, a.baseUrl
 export const roles = {
   coach: '步骤指导',
   bench: '仪器联动',
+  pilot: '闭环引导',
   research: '工程分析',
   spec: '手册提取',
   vision: '视觉检查',

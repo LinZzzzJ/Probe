@@ -25,6 +25,7 @@ const labels: Record<string, string> = {
   signal: '波形复核',
   coach: '步骤指导',
   guide: '读数跟进',
+  pilot: '闭环引导',
   coordinate: '联动编排',
   benchReview: '联动复盘',
   spec: '手册提取',

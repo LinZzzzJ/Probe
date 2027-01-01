@@ -1,0 +1,388 @@
+dialog:has(.pilot) {
+  width: min(1230px, 96vw);
+  max-height: 95dvh;
+}
+dialog:has(.pilot) .body {
+  padding: 0;
+}
+.pilot {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.pilot small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+  display: block;
+}
+.pTools,
+.pSetup,
+.pChoice,
+.pBetween,
+.pMapBar,
+.pMapBar > div,
+.pPins > div,
+.pList > div,
+.pOpinion b:first-child {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pTools {
+  padding: 2px 26px 15px;
+  color: var(--muted);
+  flex-wrap: wrap;
+  gap: 18px;
+}
+.pTools span {
+  font-size: 12px;
+  color: var(--blue);
+  background: var(--pale);
+  border-radius: 6px;
+  padding: 3px 8px;
+  margin-right: auto;
+}
+.pilot fieldset {
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.pilot .pSetup {
+  background: var(--light);
+  border-top: 1px solid var(--line);
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding: 12px 26px;
+}
+.pilot label.pCheck {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.pilot input[type='checkbox'] {
+  min-height: 0;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--blue);
+}
+.pNav,
+.pAction {
+  scrollbar-width: thin;
+  scrollbar-color: var(--stroke) transparent;
+}
+.pDesk {
+  display: grid;
+  grid-template-columns: 202px 1fr minmax(300px, 29%);
+  height: clamp(505px, calc(94dvh - 120px), 705px);
+  border-top: 1px solid var(--line);
+}
+.pBetween,
+.pMapBar,
+.pLinks button {
+  justify-content: space-between;
+}
+.pNav,
+.pAction,
+.pCenter,
+.pilotBoard,
+.pResults,
+.pMeters > div,
+.pSpec,
+.pLinks {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.pNav,
+.pAction {
+  gap: 15px;
+  overflow: auto;
+  padding: 23px;
+}
+.pNav {
+  padding: 24px 14px 19px;
+}
+.pNav > .pBetween,
+.pLinks {
+  padding: 0 10px;
+}
+.pList {
+  display: grid;
+  gap: 2px;
+}
+.pList > div {
+  color: var(--muted);
+  font-size: 13px;
+  padding: 10px;
+  border-radius: 11px;
+}
+.pList .pCurrent {
+  background: var(--pale);
+  color: var(--blue);
+  font-weight: 600;
+}
+.pList i {
+  font: 500 12px var(--numbers);
+  display: grid;
+  place-items: center;
+  min-width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  background: var(--light);
+}
+.pilot .pList .pCurrent i {
+  background: var(--blue);
+  color: var(--surface);
+}
+.pilot [data-result='通过'] {
+  color: var(--green);
+}
+.pilot [data-result='异常'],
+.pilot [role='alert'] {
+  color: var(--danger);
+}
+.pList i[data-result='通过'] {
+  background: var(--ok-bg);
+}
+.pList i[data-result='异常'] {
+  background: var(--fail-bg);
+}
+.pLinks {
+  gap: 10px;
+  margin-top: auto;
+  color: var(--muted);
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+.pCenter {
+  border-inline: 1px solid var(--line);
+  background: var(--stage);
+}
+.pilotBoard {
+  flex: 1;
+  min-height: 200px;
+  background: radial-gradient(var(--grid) 1px, transparent 1px) center/18px 18px;
+}
+.pMapBar {
+  padding: 16px 20px;
+}
+.pMapBar button {
+  width: auto;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 7px;
+  background: var(--surface);
+  box-shadow: var(--shade);
+}
+.pMapStage {
+  container-type: size;
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 1;
+  overflow: hidden;
+}
+.pMapArt {
+  position: relative;
+  filter: var(--pcb-shadow);
+}
+.pSkin,
+.pSkin canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.pMarker {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: var(--dot);
+  --dot: #da3434;
+  box-shadow:
+    0 0 0 8px #ffffff49,
+    0 2px 8px #0006;
+}
+.pMarker.pRef {
+  --dot: #282d39;
+}
+.pMarker b {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  color: white;
+  background: var(--dot);
+  white-space: nowrap;
+  box-shadow:
+    0 0 0 1px #fff8,
+    0 4px 10px #0004;
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+.pResults {
+  background: var(--surface);
+  margin: 18px;
+  gap: 9px;
+  border-radius: 16px;
+  padding: 17px 20px;
+  box-shadow: var(--shade);
+}
+.pResults > svg,
+.pAction > small {
+  color: var(--blue);
+}
+.pMeters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(96px, 100%), 1fr));
+  gap: 12px;
+}
+.pMeters > div {
+  gap: 4px;
+}
+.pMeters b,
+.pSpec strong {
+  font: 600 clamp(18px, 1.55vw, 23px)/1.3 var(--numbers);
+  letter-spacing: -0.4px;
+  font-variant-numeric: tabular-nums;
+}
+.pMeters em {
+  background: none;
+  font-size: 14px;
+  color: var(--muted);
+  font-style: normal;
+}
+.pAction h2 {
+  font-size: 24px;
+  margin-top: -8px;
+}
+.pAction > p {
+  margin-top: -8px;
+}
+.pPins,
+.pSpec,
+.pOpinion {
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--light);
+}
+.pPins > div + div {
+  margin-top: 12px;
+}
+.pPins i {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 50%;
+  background: #dc4040;
+}
+.pPins > div + div i {
+  background: var(--negative);
+  outline: 1px solid var(--stroke);
+}
+.pPins b {
+  margin-left: auto;
+  text-align: right;
+  max-width: 68%;
+}
+.pSpec {
+  gap: 4px;
+  background: var(--pale);
+}
+.pSpec strong {
+  color: var(--blue);
+  font-size: 19px;
+}
+.pAction .primary {
+  width: 100%;
+  min-height: 44px;
+  flex: none;
+}
+.pOpinion {
+  margin-top: auto;
+}
+.pOpinion > small,
+.pOpinion p {
+  margin-top: 8px;
+}
+.pOpinion details {
+  padding: 8px 0 0;
+  background: none;
+  border: none;
+}
+.pChoice select {
+  flex: 1;
+  min-width: 0;
+}
+.pChoice input {
+  width: 65px;
+}
+@media (max-width: 1010px) {
+  .pDesk {
+    grid-template-columns: 1fr 310px;
+  }
+  .pNav {
+    grid-column: 1/-1;
+    flex-direction: row;
+    align-items: center;
+    gap: 15px;
+    padding: 12px;
+  }
+  .pList {
+    display: none;
+  }
+  .pLinks {
+    margin: 0;
+    flex-direction: row;
+    border: 0;
+    padding-top: 0;
+  }
+  .pLinks svg {
+    display: none;
+  }
+  .pDesk {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+}
+@media (max-width: 710px) {
+  .pDesk {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+  }
+  .pCenter {
+    order: 0;
+  }
+  .pNav {
+    order: 2;
+    flex-wrap: wrap;
+  }
+  .pAction {
+    order: 1;
+  }
+  .pilotBoard {
+    min-height: 290px;
+  }
+  .pTools {
+    padding: 5px 14px 12px;
+    gap: 10px;
+  }
+  .pResults {
+    margin: 8px;
+  }
+  .pMeters {
+    grid-template-columns: 1fr 1fr;
+  }
+  .pLinks {
+    flex-wrap: wrap;
+  }
+}

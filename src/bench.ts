@@ -48,7 +48,7 @@ export type BenchStep = {
   params: Values
   gate?: (number | null)[]
 }
-export type Rack = { slots: Slot[]; steps: BenchStep[] }
+export type Rack = { guided?: boolean; slots: Slot[]; steps: BenchStep[] }
 export const rackKey = 'probe-stations-05'
 export function rack(): Rack {
   try {
