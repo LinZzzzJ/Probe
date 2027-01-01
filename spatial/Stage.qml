@@ -3,7 +3,7 @@ import QtQuick3D
 
 Rectangle {
     id: root
-    readonly property var dataSet: session.data
+    readonly property var dataSet: session?.data ?? ({})
     readonly property bool night: dataSet.dark ?? true
     readonly property bool motion: !dataSet.reduce
     readonly property color ink: night ? "#f4f8ff" : "#142033"
@@ -92,13 +92,16 @@ Rectangle {
                         materials: PrincipledMaterial { baseColor: "#145343"; roughness: .44 }
                     }
                     component Face: Node {
+                        id: face
+                        property bool back: false
                         required property var image
                         required property var mesh
                         Texture { id: artwork; textureData: image; generateMipmaps: true; mipFilter: Texture.Linear }
                         Model {
                             source: "#Rectangle"
                             scale: Qt.vector3d(root.bw/100, root.bh/100, 1)
-                            materials: PrincipledMaterial { baseColorMap: artwork; roughness: .58 }
+                            materials: PrincipledMaterial { baseColorMap: artwork; roughness: .58; cullMode: Material.NoCulling
+                                lighting: face.back ? PrincipledMaterial.NoLighting : PrincipledMaterial.FragmentLighting }
                         }
                         Model {
                             visible: !root.flat
@@ -107,7 +110,7 @@ Rectangle {
                         }
                     }
                     Face { z: .8; image: topTexture; mesh: topParts }
-                    Face { z: -.8; eulerRotation.y: 180; scale.x: -1; image: bottomTexture; mesh: bottomParts }
+                    Face { back: true; z: -.8; eulerRotation.y: 180; scale.x: -1; image: bottomTexture; mesh: bottomParts }
                 }
             }
         }

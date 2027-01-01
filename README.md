@@ -4,6 +4,14 @@
 
 [下载 Windows x64 便携版](https://github.com/LinZzzzJ/Probe/releases/latest) · [支持的板卡文件](docs/import.md) · [AD 与 IPC-2581](docs/altium.md) · [openEXP 接入](docs/openexp.md) · [自带 AI 服务](docs/ai.md)
 
+## 2.0.0-rc.1 · 空间工作台（开发分支）
+
+Windows x64 在本分支双击 **Probe.exe**。新版工作台直接使用原有桌面工程库。点击顶栏「空间」打开独立的 Qt Quick 3D 窗口，两个窗口共享当前步骤。浏览器版使用相同的悬浮工作台和原有 WebGL / 2D 板卡。详见[操作与构建说明](docs/spatial.md)。
+
+[浅色工作台](docs/preview/glacier.webp) · [深色工作台](docs/preview/graphite.webp) · [Qt 空间视图](docs/preview/spatial.webp) · [翻面与专注模式动图](docs/preview/motion.gif)
+
+![Probe 深色工作台，STM32F407 模拟工程](docs/preview/graphite.webp)
+
 ## 1.1.0 正式版
 
 **[下载 Windows 版](https://github.com/LinZzzzJ/Probe/releases/tag/v1.1.0-ga) · [第一次调试](docs/guide.md)**
