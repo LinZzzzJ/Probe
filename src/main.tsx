@@ -81,8 +81,12 @@ import { remember } from './profiles'
 import { routed } from './reasoning'
 import { Wave } from './Wave'
 import { Quality } from './Quality'
+import { Sequence } from './Sequence'
+import { advance } from './sequence'
+import { ListChecks } from 'lucide-react'
 type Panel =
   | 'home'
+  | 'sequence'
   | 'quality'
   | 'wave'
   | 'research'
@@ -108,6 +112,7 @@ type Panel =
 const titles: Record<Panel, string> = {
   search: '快速查找',
   home: '工程首页',
+  sequence: '测试序列',
   quality: '良品对比与故障库',
   wave: '波形工作台',
   research: '工程分析',
@@ -296,6 +301,9 @@ function Workbench({
     [instrumentId, identify] = useState<string>(),
     [hardware, reading] = useState<number>(),
     [signalTask, waveReview] = useState(false),
+    [planTask, planReview] = useState(false),
+    [stations, rememberStation] = useState<DeviceConfig[]>([]),
+    [guided, guide] = useState(false),
     [recorded, markRecorded] = useState(false),
     [tick, time] = useState(0)
   const sizing = useSizing()
@@ -424,6 +432,7 @@ function Workbench({
   }
   const open = useCallback((x: Panel) => {
     waveReview(false)
+    planReview(false)
     fail('')
     setPanel(x)
     toggleLeft(false)
@@ -442,7 +451,7 @@ function Workbench({
       notify('')
       if (i !== current) {
         clear()
-        store({ ...p, current: i })
+        store({ ...p, pending: undefined, current: i })
       }
       locate(undefined)
       toggleLeft(false)
@@ -477,14 +486,26 @@ function Workbench({
     expand(false)
     const mode = next.mode === 'demo' && next.board.demo ? 'demo' : 'manual'
     setDevice({ ...device, mode, fault: false })
-    store({ ...next, mode })
+    store({ ...next, mode, pending: undefined })
     setPanel(next.board.demo ? undefined : 'explore')
   }
   function applyDevice(d: DeviceConfig) {
+    if (d.mode === 'openexp')
+      rememberStation((list) =>
+        [
+          d,
+          ...list.filter((x) => x.resource !== d.resource || x.channel !== d.channel || x.model !== d.model),
+        ].slice(0, 8)
+      )
     setDevice(d)
     clear()
     const i = d.mode === 'demo' && d.fault ? steps.findIndex((t) => t.point.net === '3V3') : -1
-    store({ ...p, mode: d.mode, current: i >= 0 ? i : current })
+    store({
+      ...p,
+      pending: d.mode === device.mode && i < 0 ? p.pending : undefined,
+      mode: d.mode,
+      current: i >= 0 ? i : current,
+    })
     locate(undefined)
     close()
   }
@@ -500,7 +521,16 @@ function Workbench({
       { ...entry, step: routing[current] },
       review
     )
-    store({ ...p, current: index, history: entries })
+    const run = advance(p.pending, entry, steps)
+    if (run && entry.verdict !== '异常') {
+      store({ ...p, pending: run.next, current: run.index, history: entries })
+      clear()
+      locate(undefined)
+      if (run.state === 'done') open('report')
+      else notify(run.state === 'pause' ? '判据待确认 · 序列已暂停' : '已记录 · 请核对下一个测点')
+      return
+    }
+    store({ ...p, pending: undefined, current: index, history: entries })
     locate(undefined)
     if (entry.verdict === '异常') {
       if (index === current) {
@@ -590,6 +620,7 @@ function Workbench({
     research: () => (
       <Research
         signalTask={signalTask}
+        planTask={planTask}
         quick={() => open('ai')}
         p={p}
         config={config}
@@ -620,10 +651,53 @@ function Workbench({
         start={(next) => {
           clear()
           locate(undefined)
-          store(next)
+          store({ ...next, pending: undefined })
           foldGuide(false)
           expand(false)
           close()
+        }}
+      />
+    ),
+    sequence: () => (
+      <Sequence
+        p={p}
+        device={device}
+        update={store}
+        go={go}
+        plan={() => {
+          open('research')
+          planReview(true)
+        }}
+        start={(queue) => {
+          clear()
+          locate(undefined)
+          foldGuide(false)
+          expand(false)
+          store({ ...p, sequence: queue, pending: queue, current: steps.findIndex((t) => t.id === queue[0]) })
+          close()
+        }}
+        seed={(rows) => {
+          clear()
+          locate(undefined)
+          expand(false)
+          foldGuide(false)
+          const mode = rows[0].mode
+          setDevice({ ...device, mode, fault: false })
+          store({
+            ...p,
+            id: crypto.randomUUID(),
+            board: { ...board, name: board.name + ' · 批量' },
+            mode,
+            current: 0,
+            history: rows,
+            pending: undefined,
+            conditions: undefined,
+            reference: undefined,
+            investigations: [],
+            trace: undefined,
+            repairs: [],
+          })
+          open('report')
         }}
       />
     ),
@@ -676,6 +750,19 @@ function Workbench({
         <button className="link" onClick={() => open('wave')}>
           波形工作台 · MSO / CSV →
         </button>
+        {!!stations.length && (
+          <>
+            <h3>本次使用过的仪器</h3>
+            <div className="pills">
+              {stations.map((v, i) => (
+                <button key={i} title={v.resource} onClick={() => applyDevice(v)}>
+                  {v.model}
+                  {v.kind === 'scope' ? ' · CH' + v.channel : ''} · {v.resource}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
         <DeviceDialog device={device} apply={applyDevice} showDemo={!!board.demo} />
       </>
     ),
@@ -833,6 +920,7 @@ function Workbench({
               id: crypto.randomUUID(),
               current: 0,
               history: [],
+              pending: undefined,
               trace: undefined,
               investigations: [],
               repairs: [],
@@ -882,7 +970,7 @@ function Workbench({
           const index = step ? current : steps.length
           const copy = [...steps]
           copy[index] = step && last ? { ...t, id: crypto.randomUUID() } : t
-          store({ ...p, steps: copy, current: index })
+          store({ ...p, steps: copy, current: index, pending: undefined })
           clear()
           selectPin(undefined)
           locate(undefined)
@@ -919,14 +1007,14 @@ function Workbench({
         ? '读取仪表'
         : problem
           ? '记录异常'
-          : complete
+          : (p.pending?.length ? p.pending.length === 1 : complete)
             ? '记录并完成'
             : '记录并继续'}
       <ArrowRight size={17} />
     </button>
   )
   return (
-    <main className={focus ? 'concentrate' : ''}>
+    <main className={focus ? 'concentrate' : guided ? 'guided' : ''}>
       <header className="bar">
         <div className="brand">
           <button className="hamb" title="测试流程" aria-label="测试流程" onClick={() => toggleLeft(!left)}>
@@ -977,6 +1065,10 @@ function Workbench({
           <button title="电路" onClick={() => open('explore')}>
             <Cpu />
             电路
+          </button>
+          <button title="测试序列" aria-label="测试序列" onClick={() => open('sequence')}>
+            <ListChecks />
+            序列
           </button>
           <button title="报告" onClick={() => open('report')}>
             <FileText />
@@ -1090,7 +1182,26 @@ function Workbench({
                     {board.demo ? <Info size={17} /> : <PenLine size={17} />}
                   </button>
                 </div>
+                {!!p.pending?.length && (
+                  <div className="between">
+                    <small>序列 · 剩余 {p.pending.length} 项</small>
+                    <button className="link" onClick={() => store({ ...p, pending: undefined })}>
+                      停止序列
+                    </button>
+                  </div>
+                )}
                 {stepNote(s) && <p className="note">{stepNote(s)}</p>}
+                {guided && !focus && (
+                  <ol className="guideSteps">
+                    <li>
+                      {pointName(s.point)} ↔ {pointName(s.ground)}
+                    </li>
+                    <li>
+                      {scope ? '示波器' : '万用表'} · {m.label}
+                    </li>
+                    <li>{s.range ? limits(s) : '请先填写判据'}</li>
+                  </ol>
+                )}
                 {!focus && meter}
                 {(problem || (value === undefined && previous !== undefined)) && (
                   <div className="alert diagnosis">
@@ -1219,6 +1330,16 @@ function Workbench({
           <ChevronDown size={12} />
         </button>
         <em />
+        <button
+          className="mode"
+          title="切换引导或工程师视图"
+          aria-pressed={guided}
+          onClick={() => guide(!guided)}
+        >
+          {guided ? '引导' : '工程师'}
+          <ChevronDown size={12} />
+        </button>
+        <em />
         <span className="statusBoard">{board.name}</span>
         {board.width > 0 && (
           <span className="sizeLabel">
@@ -1280,6 +1401,13 @@ export async function boot(stage: (message: string) => void) {
         reject(error)
       },
     })
-    root.render(<Workbench initial={p} initialShell={shell} warning={warning} onReady={ready} />)
+    root.render(
+      <Workbench
+        initial={{ ...p, pending: undefined }}
+        initialShell={shell}
+        warning={warning}
+        onReady={ready}
+      />
+    )
   })
 }

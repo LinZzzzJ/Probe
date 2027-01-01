@@ -277,6 +277,22 @@ nav .active:hover,
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.guided .meterStats {
+  display: none;
+}
+.guideSteps {
+  padding: 10px 16px 10px 30px;
+  margin: 10px 0;
+  border-radius: 12px;
+  line-height: 1.85;
+  background: var(--hover);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.guideSteps li::marker {
+  color: var(--blue);
+  font-weight: 600;
+}
 .statusbar .mode {
   height: 100%;
   gap: 7px;

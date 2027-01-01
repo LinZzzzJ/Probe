@@ -17,6 +17,7 @@ const goals = {
 type Props = {
   quick: () => void
   signalTask: boolean
+  planTask: boolean
   p: Project
   config: ApiConfig
   mode: Mode
@@ -37,10 +38,13 @@ export function Research({
   locked,
   quick,
   signalTask,
+  planTask,
 }: Props) {
   const [config, model] = useState(initial)
   const profiles = presets(initial)
-  const [task, choose] = useState<keyof typeof goals>(signalTask ? 'signal' : 'diagnosis'),
+  const [task, choose] = useState<keyof typeof goals>(
+      signalTask ? 'signal' : planTask ? 'plan' : 'diagnosis'
+    ),
     [question, type] = useState(''),
     [omit, hide] = useState<string[]>(['资料摘录', '测量记录', '器件', '基准对比', '维修记录']),
     [result, set] = useState<Investigation>(),
