@@ -1,0 +1,138 @@
+"""Run only the reviewed, compiled plan. Hardware and synthetic paths are disjoint."""
+from dataclasses import asdict, is_dataclass
+import json
+import os
+from pathlib import Path
+from threading import Event, Thread
+import time
+
+from bench_plan import number
+
+
+def scalar(result):
+    value = result.get("value") if isinstance(result, dict) else result
+    return value if number(value) else None
+
+
+def sample(row):
+    unit = row["unit"]
+    if row["key"] in ("idn","scope.identify","dm3068.identify"):
+        return "演练 · " + row["model"]
+    if row["key"] == "flow.wait":
+        return {"seconds":row["params"]["seconds"]}
+    if row["key"].startswith("set_") or not unit:
+        return "模拟完成"
+    return {"V": 3.302 if row["model"] != "DP832" else 5.01, "A": 0.047, "Hz": 1000.0,
+            "Ω": 4700.0, "W": 0.235, "s": 0.001, "%": 50.1}.get(unit, 1.0)
+
+
+def result_text(value):
+    if is_dataclass(value):
+        value = asdict(value)
+    return json.dumps(value, ensure_ascii=False, default=str, allow_nan=False)[:6000]
+
+
+def complete(row, value, us, send):
+    n, gate = scalar(value), row["gate"]
+    bad = gate is not None and (n is None or not gate[0] <= n <= gate[1])
+    send(dict(event="complete", index=row["index"], value=n, detail=result_text(value),
+              us=int(us), status="limit" if bad else "done"))
+    if bad:
+        raise ValueError(f"第 {row['index']+1} 步未返回有效区间内的单一数值，后续步骤已停止。")
+
+
+def simulate(rows, send, cancel):
+    for row in rows:
+        send({"event":"start", "index":row["index"]})
+        if cancel.wait(.25):
+            return {"status":"stopped"}
+        complete(row, sample(row), 250000, send)
+    return {"status":"success"}
+
+
+def dg5251():
+    from detector_gui.plugins import BlockPlugin
+    from instrument_control import DG5251
+
+    def run(device, args, cancel):
+        raw = device.identify()
+        fields = [s.strip().upper() for s in str(raw).split(",")]
+        if len(fields) < 2 or fields[0] not in ("RIGOL","RIGOL TECHNOLOGIES") or fields[1] != "DG5251":
+            raise ValueError("DG5251 的设备标识不符。")
+        if cancel.is_set():
+            raise InterruptedError("已停止")
+        if args["op"] == "dg5251.identify":
+            return raw
+        if args["op"] == "dg5251.set_sine":
+            return device.set_sine(**args["params"])
+        if args["op"] == "dg5251.output":
+            return device.output(**args["params"])
+        raise ValueError("未登记的操作。")
+
+    return BlockPlugin("probe.dg5251","DG5251",{},run,lambda address:DG5251(resource_name=address))
+
+
+def execute(draft, rows, send, cancel):
+    from detector_gui import experiment_model as exp, bench_blocks, native_operations, runtime
+    directory = Path.home() / "Probe" / "Runs" / (time.strftime("%Y%m%d-%H%M%S") + "-" + os.urandom(4).hex())
+    directory.mkdir(parents=True, exist_ok=False)
+    runtime.configure(directory)
+    os.chdir(directory)
+    mapping = {r["node"]: r for r in rows}
+
+    def event(data):
+        row = mapping.get(data.get("block"))
+        if not row:
+            return
+        if data["event"] == "block_start":
+            send(dict(event="start",index=row["index"]))
+        if data["event"] == "block_complete":
+            complete(row, data.get("result"), data.get("elapsed_us",0), send)
+
+    manager = exp.ExperimentConnectionController()
+    try:
+        approved, _ = bench_blocks.requests(draft)
+        needs = any(node["kind"].partition(".")[0] not in ("data","flow")
+                    for node in draft["graph"]["nodes"]) or bool(draft["connections"].get("bench"))
+        if cancel.is_set():
+            return {"status":"stopped"}
+        if needs:
+            manager.connect_required_devices(draft)
+        for key in ("psu","scope","dg5351","dm3068"):
+            device = getattr(manager,key)
+            if device is not None:
+                if key=="scope" and getattr(device,"model_name",None)!=draft["connections"]["scope_model"]:
+                    raise ValueError("示波器型号不匹配。")
+                native_operations._verify_identity(key, device)
+        connected = {key:getattr(manager,key) for key in
+                     ("detector","detector64","detector64et","dps","psu","scope","dm3068","dg5351","clock")}
+        connected["_blocks"] = {bench_blocks.KEY:bench_blocks.authorized_block(approved,manager.bench),
+                                 "probe.dg5251":dg5251()}
+        send(dict(event="ready",folder=str(directory)))
+        engine = exp.ExperimentExecutor(draft, devices=connected, emit=event, cancel_event=cancel)
+        answer = engine.run()
+        result = dict(status=answer["status"], message=(answer.get("error") or " ".join(answer.get("cleanup_errors",[])))[:600])
+    finally:
+        manager.disconnect_all()
+    if manager.connected or manager.error:
+        return dict(status="warning",message="连接未全部释放，请人工检查仪器状态。")
+    return result
+
+
+def run(data, draft, rows, send):
+    if data.get("reviewed") != rows:
+        raise ValueError("工作块或操作计划已变化，请重新预览。")
+    cancel = Event()
+
+    def observe():
+        try:
+            os.read(0,1)
+        finally:
+            cancel.set()
+
+    Thread(target=observe,daemon=True).start()
+    if data["mode"] == "demo":
+        return simulate(rows,send,cancel)
+    if data["mode"] != "live":
+        raise ValueError("请指定运行模式。")
+    return execute(draft,rows,send,cancel)

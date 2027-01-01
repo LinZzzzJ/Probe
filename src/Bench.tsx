@@ -25,6 +25,9 @@ import {
   type Slot,
 } from './bench'
 import './bench.css'
+import { BenchRun } from './BenchRun'
+import { append } from './benchPlan'
+import { Workflow } from 'lucide-react'
 
 export function Face({ driver: d }: { driver: Driver }) {
   const kind = highlight(d)
@@ -67,8 +70,15 @@ export function Face({ driver: d }: { driver: Driver }) {
     </svg>
   )
 }
-type Props = { settings: () => void; wave: () => void }
-export function Bench({ settings, wave }: Props) {
+type Props = { locked: (b: boolean) => void; settings: () => void; wave: () => void }
+export function Bench({ settings, wave, locked }: Props) {
+  const [flow, run] = useState(false),
+    [busy, hold] = useState(false),
+    [focusStep, go] = useState('')
+  const lock = (b: boolean) => {
+    hold(b)
+    locked(b)
+  }
   const [catalog, load] = useState<Catalog>(),
     [error, note] = useState(''),
     [revision, refresh] = useState(0)
@@ -120,6 +130,7 @@ export function Bench({ settings, wave }: Props) {
     find('')
   }
   function focus(s: Slot) {
+    run(false)
     pick(s.id)
     browse(false)
     reset()
@@ -134,11 +145,12 @@ export function Bench({ settings, wave }: Props) {
   }
   return (
     <div className="station">
-      <div className="stationBar">
+      <fieldset disabled={busy} className="stationBar">
         <div className="stationTabs">
           <button
-            className={!library ? 'active' : ''}
+            className={!flow && !library ? 'active' : ''}
             onClick={() => {
+              run(false)
               browse(false)
               reset()
             }}
@@ -147,14 +159,19 @@ export function Bench({ settings, wave }: Props) {
             我的仪器 <b>{slots.length}</b>
           </button>
           <button
-            className={library ? 'active' : ''}
+            className={!flow && library ? 'active' : ''}
             onClick={() => {
+              run(false)
               browse(true)
               reset()
             }}
           >
             <LayoutGrid size={15} />
             型号库
+          </button>
+          <button className={flow ? 'active' : ''} onClick={() => run(true)}>
+            <Workflow size={16} />
+            联动调试 <b>{steps.length}</b>
           </button>
         </div>
         <div className="flowBar">
@@ -167,7 +184,7 @@ export function Bench({ settings, wave }: Props) {
             读数来源
           </button>
         </div>
-      </div>
+      </fieldset>
       {error && (
         <div role="alert" className="benchAlert">
           {error}
@@ -181,6 +198,19 @@ export function Bench({ settings, wave }: Props) {
           <Cable />
           {error ? '请检查本机 openEXP 配置。仍可手动录入或导入波形。' : '读取本机 openEXP 设备库…'}
         </div>
+      ) : flow ? (
+        <BenchRun
+          plan={plan}
+          save={save}
+          drivers={devices}
+          add={() => {
+            run(false)
+            browse(!slots.length)
+            reset()
+          }}
+          lock={lock}
+          focus={focusStep}
+        />
       ) : (
         <div className="benchGrid">
           <aside className="rackRail">
@@ -218,6 +248,7 @@ export function Bench({ settings, wave }: Props) {
               <button
                 className="addStation"
                 onClick={() => {
+                  run(false)
                   browse(true)
                   reset()
                 }}
@@ -274,7 +305,7 @@ export function Bench({ settings, wave }: Props) {
                   <small>
                     {d.brand}　/　{d.kind}
                   </small>
-                  <h2>{d.model}</h2>
+                  <h2>{d.model === 'DPA932A' ? 'DP932A · 专用' : d.model}</h2>
                   <span>
                     {d.port}
                     {d.channels > 1 ? ' · ' + d.channels + ' 通道' : ''}　{d.ops.length} 项操作
@@ -344,7 +375,21 @@ export function Bench({ settings, wave }: Props) {
               </div>
               <div className="opsList">
                 {ops.map((o) => (
-                  <div className="opRow" key={o.key}>
+                  <button
+                    type="button"
+                    disabled={steps.length >= 128 || (!slot && slots.length >= 32)}
+                    className="opRow"
+                    key={o.key}
+                    title={slot ? '添加到联动方案' : '添加设备和操作'}
+                    onClick={() => {
+                      const active = slot || newSlot(d, slots)
+                      const next = append(slot ? plan : { ...plan, slots: [...slots, active] }, active, o)
+                      save(next)
+                      focus(active)
+                      go(next.steps.at(-1)!.id)
+                      run(true)
+                    }}
+                  >
                     <div>
                       <b>{o.label}</b>
                       <small>
@@ -353,7 +398,8 @@ export function Bench({ settings, wave }: Props) {
                       </small>
                     </div>
                     <span className={o.sensitive ? 'sensitive' : ''}>{o.sensitive ? '需复核' : '查询'}</span>
-                  </div>
+                    <Plus size={15} />
+                  </button>
                 ))}
                 {!ops.length && <small>没有匹配的操作</small>}
               </div>
@@ -371,6 +417,7 @@ export function Bench({ settings, wave }: Props) {
                 onClick={() => {
                   filter('')
                   type('')
+                  run(false)
                   browse(true)
                 }}
               >

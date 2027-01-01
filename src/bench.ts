@@ -25,7 +25,7 @@ export type Catalog = {
   counts: { visa: number; actions: number; blocks: number; dedicated: number }
 }
 export type Slot = { id: string; name: string; model: string; address: string }
-export type BenchStep = { id: string; slot: string; op: string; params: Values }
+export type BenchStep = { id: string; slot: string; op: string; params: Values; gate?: (number | null)[] }
 export type Rack = { slots: Slot[]; steps: BenchStep[] }
 export const rackKey = 'probe-stations-05'
 export function rack(): Rack {
@@ -69,7 +69,7 @@ export function locationHint(port: string) {
       ? 'IPv4:端口'
       : port === '串口'
         ? 'COM3'
-        : '本机采集接口编号'
+        : '接口编号@目的IPv4:UDP端口'
 }
 export function highlight(d: Driver) {
   return d.kind === '示波器'

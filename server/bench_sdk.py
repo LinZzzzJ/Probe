@@ -1,10 +1,6 @@
 """Executed only by the trusted project interpreter. Never import user-provided modules."""
 import json
 import sys
-import math
-import re
-import inspect
-from pathlib import Path
 
 NATIVE = {
     "scope": ("示波器", "VISA", 4, ("MSO54", "MSO64")),
@@ -70,6 +66,7 @@ def catalog():
             row = devices.setdefault(model, dict(model=model, brand="openEXP", kind=kind,
                                                family="专用驱动", channels=channels, port=port, ops=[]))
             row["ops"].extend(ops)
+    devices["DPA932A"].update(brand="RIGOL", family="DP932A · DPA932A 专用驱动")
     devices["DG5251"] = dict(model="DG5251", brand="openEXP", kind="波形发生器", family="专用驱动",
                               channels=1, port="VISA", ops=[native_op("dg5251."+k, title, params)
                               for k, (title, params) in GENERATOR.items() if callable(getattr(DG5251, k, None))])
@@ -80,6 +77,13 @@ def catalog():
 def process(data):
     if data["action"] == "catalog":
         return catalog()
+    if data["action"] in ("preview","execute"):
+        from bench_plan import script
+        draft, rows = script(data["plan"],catalog(),data["mode"]=="demo")
+        if data["action"] == "preview":
+            return dict(rows=rows)
+        from bench_run import run
+        return run(data,draft,rows,send)
     raise ValueError("不支持此操作。")
 
 
@@ -88,7 +92,9 @@ def send(obj):
 
 
 if __name__ == "__main__":
+    from pathlib import Path
     sys.path.insert(0, sys.argv[1])
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
     try:
         send(process(json.loads(sys.stdin.buffer.readline())))
     except ImportError:
