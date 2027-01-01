@@ -20,7 +20,7 @@ def build():
     with TemporaryDirectory(prefix="ProbeCompiler-") as local:
         work = Path(local)
         sdk = ("Microsoft.Web.WebView2.Core.dll", "Microsoft.Web.WebView2.WinForms.dll")
-        for name in ("Desktop.cs", "Environment.cs", "ProcessGroup.cs", "Installer.cs", "probe.ico", *sdk):
+        for name in ("Desktop.cs", "Environment.cs", "ProcessGroup.cs", "Spatial.cs", "Installer.cs", "probe.ico", *sdk):
             (work / name).write_bytes((CACHE / name).read_bytes())
         version = json.loads((CACHE / "package.json").read_bytes())["version"]
         numeric = version.partition("-")[0]
@@ -36,7 +36,7 @@ def build():
         for source, name, title, refs in (("Desktop.cs", "Probe.exe", "Probe", sdk),
                                           ("Installer.cs", "Install.exe", "Probe Installer", ())):
             (work / "Version.cs").write_text(info + f'[assembly: AssemblyTitle("{title}")]\n', encoding="utf-8")
-            subprocess.run([*flags, *("/r:" + x for x in refs), "/out:" + name, source, *(["Environment.cs","ProcessGroup.cs"] if sdk == refs else []), "Version.cs"],
+            subprocess.run([*flags, *("/r:" + x for x in refs), "/out:" + name, source, *(["Environment.cs","ProcessGroup.cs","Spatial.cs"] if sdk == refs else []), "Version.cs"],
                            cwd=work, check=True)
         for name in ("Probe.exe", "Install.exe"):
             (CACHE / name).write_bytes((work / name).read_bytes())

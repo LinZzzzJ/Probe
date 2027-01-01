@@ -187,6 +187,7 @@ Rectangle {
         x: root.clearView ? -width-12 : 18
         y: (parent.height-height)/2
         Behavior on x { enabled: root.motion; NumberAnimation { duration: 290; easing.type: Easing.OutCubic } }
+        enabled: !root.dataSet.blocked
         onSelect: step => session.request("step:"+step)
     }
     Meter {

@@ -14,6 +14,7 @@ sealed class Workbench : Form
     readonly WebView2 view = new WebView2();
     readonly Label status = new Label();
     Process server;
+    Spatial spatial;
     ProcessGroup group;
     bool updating, closing;
     string origin;
@@ -114,11 +115,12 @@ sealed class Workbench : Form
             core.Settings.AreHostObjectsAllowed = false;
             core.Settings.IsWebMessageEnabled = true;
             core.WebMessageReceived += Message;
-            await core.AddScriptToExecuteOnDocumentCreatedAsync("if(location.href==='"+origin+"')window.probeDesktop='"+(LocalSetup.Checkout?"source":"portable")+"';");
+            await core.AddScriptToExecuteOnDocumentCreatedAsync("if(location.href==='"+origin+"')window.probeSpatial=true;if(location.href==='"+origin+"')window.probeDesktop='"+(LocalSetup.Checkout?"source":"portable")+"';");
             core.Settings.IsPasswordAutosaveEnabled = false;
             core.Settings.IsGeneralAutofillEnabled = false;
             core.Settings.AreDevToolsEnabled = false;
             core.NavigationStarting += (o,e) => {
+                if(e.Uri == origin) CloseSpace();
                 e.Cancel = !(e.Uri.StartsWith(origin, StringComparison.Ordinal) ||
                              e.Uri.StartsWith("blob:" + origin, StringComparison.Ordinal));
             };
@@ -180,8 +182,45 @@ sealed class Workbench : Form
         }catch{return true;}
     }
 
+    void CloseSpace() {
+        if (spatial == null) return;
+        spatial.Dispose();
+        spatial = null;
+    }
+
+    void SpaceRequest(string action) {
+        if (action == "space:close") { CloseSpace(); return; }
+        try {
+            if (action.StartsWith("space:open:")) {
+                CloseSpace();
+                Spatial source = null;
+                source = new Spatial(reply => {
+                    if (closing || !IsHandleCreated) return;
+                    try {
+                        BeginInvoke(new Action(() => {
+                            if (closing || spatial != source) return;
+                            if (reply == "return") { Activate(); reply = "closed"; }
+                            if (reply == "closed" || reply == "failed") CloseSpace();
+                            else if (!reply.StartsWith("step:")) return;
+                            view.CoreWebView2.PostWebMessageAsString(reply);
+                        }));
+                    } catch (InvalidOperationException) {}
+                });
+                spatial = source;
+            }
+            if (spatial != null && (action.StartsWith("space:open:") || action.StartsWith("space:data:")))
+                spatial.Send(action.Substring(11));
+        } catch (Exception) {
+            CloseSpace();
+            view.CoreWebView2.PostWebMessageAsString("failed");
+        }
+    }
+
     async void Message(object sender,CoreWebView2WebMessageReceivedEventArgs e) {
         if(smoke||closing||updating||e.Source!=origin||view.CoreWebView2.Source!=origin||server.HasExited)return;
+        string messageText;
+        try { messageText=e.TryGetWebMessageAsString(); } catch (ArgumentException) { return; }
+        if(messageText.StartsWith("space:")) { SpaceRequest(messageText); return; }
         string action=e.WebMessageAsJson;
         try{
             if(action=="\"probe-settings\""){
@@ -213,6 +252,7 @@ sealed class Workbench : Form
 
     void StopService()
     {
+        CloseSpace();
         view.Dispose();
         if (server == null) { if(group!=null)group.Dispose(); return; }
         try {

@@ -17,7 +17,7 @@ Glass {
     }
     Text {
         anchors.right: parent.right; anchors.rightMargin: 18; y: 22
-        text: (panel.state.current+1) + " / " + list.count
+        text: ((panel.state.current ?? -1)+1) + " / " + list.count
         color: panel.sub
         font.pixelSize: 12
     }
@@ -26,7 +26,7 @@ Glass {
         color: Qt.alpha(panel.ink,.1)
         Rectangle {
             height: parent.height
-            width: list.count ? parent.width*(panel.state.current+1)/list.count : 0
+            width: list.count ? parent.width*((panel.state.current ?? -1)+1)/list.count : 0
             radius: 2; color: "#308fff"
             Behavior on width { enabled: !panel.state.reduce; NumberAnimation { duration: 200 } }
         }

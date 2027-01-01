@@ -56,6 +56,7 @@ import { QuickFind } from './QuickFind'
 import { latestByStep, afterReading } from './workflow'
 import { AppearanceMenu } from './AppearanceMenu'
 import { launch } from './launch'
+import { Spatial } from './Spatial'
 import { Workspace } from './Workspace'
 import {
   Editor,
@@ -1445,6 +1446,16 @@ function Workbench({
             <MessageSquareText size={17} />
             <span>{en ? 'AI guide' : 'AI 引导'}</span>
           </button>
+          <Spatial
+            board={board}
+            steps={steps}
+            current={current}
+            mode={device.mode}
+            value={value}
+            blocked={!!panel || busy || !!found}
+            go={go}
+            notify={notify}
+          />
           <AppearanceMenu />
           <button title="设置" aria-label="设置" onClick={() => open('preferences')}>
             <Settings size={19} />

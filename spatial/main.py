@@ -2,6 +2,7 @@
 import argparse
 import json
 from base64 import b64decode
+import os
 from pathlib import Path
 import sys
 from threading import Thread
@@ -15,7 +16,7 @@ def run():
     parser.add_argument("--capture", type=Path)
     parser.add_argument("--example", type=Path)
     args = parser.parse_args()
-    if args.pipe and sys.stdin.buffer.readline().strip() != b"start":
+    if args.pipe and sys.stdin.buffer.raw.readline().strip() != b"start":
         return 2
     vendor = HERE / "qt"
     if vendor.is_dir():
@@ -61,8 +62,9 @@ def run():
             print(command, flush=True)
 
         def listen(self):
-            for line in sys.stdin.buffer:
-                self.arrived.emit(line.decode("utf-8"))
+            with os.fdopen(os.dup(0), "rb") as channel:
+                for line in channel:
+                    self.arrived.emit(line.decode("utf-8"))
             self.arrived.emit("")
 
     app = QGuiApplication([sys.argv[0]])
