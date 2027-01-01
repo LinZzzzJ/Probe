@@ -5,7 +5,7 @@
   font-family: var(--numbers);
 }
 .readout .value strong {
-  font-weight: 580;
+  font-weight: 600;
   letter-spacing: -0.035em;
   line-height: 1.15;
 }
@@ -52,7 +52,7 @@
 .meterRail {
   position: relative;
   background: var(--control);
-  height: 4px;
+  height: 5px;
   border-radius: 3px;
   margin: 4px 0 1px;
 }
@@ -96,13 +96,15 @@
 .meterStats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin-top: 17px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
 }
 .meterStats div {
   display: grid;
   text-align: center;
   gap: 5px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
 }
 .meterStats div + div {
@@ -120,6 +122,7 @@
   width: 100%;
   height: 54px;
   color: var(--blue);
+  border-radius: 6px;
   background-image:
     linear-gradient(var(--line) 1px, transparent 1px),
     linear-gradient(90deg, var(--line) 1px, transparent 1px);
@@ -129,7 +132,7 @@
 }
 .scopeTrace small {
   display: block;
-  font-size: 11px;
+  font-size: 12px;
   margin-block: 4px;
   text-align: center;
 }

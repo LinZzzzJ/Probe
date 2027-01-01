@@ -276,6 +276,7 @@ const Sidebar = memo(function Sidebar({
           <div className="group" key={g}>
             <button
               className="section"
+              aria-expanded={!hide.includes(g)}
               onClick={() => toggle((h) => (h.includes(g) ? h.filter((s) => s !== g) : [...h, g]))}
             >
               {hide.includes(g) ? <ChevronRight /> : <ChevronDown />}
@@ -301,6 +302,7 @@ const Sidebar = memo(function Sidebar({
                     onClick={() => go(i)}
                     aria-current={selected ? 'step' : undefined}
                     title={s.title}
+                    aria-label={stepTitle(s) + (done ? ' · ' + done.verdict : '')}
                   >
                     <i>
                       {done?.verdict === '通过' ? (
@@ -314,6 +316,7 @@ const Sidebar = memo(function Sidebar({
                       )}
                     </i>
                     <span>{stepTitle(s)}</span>
+                    {selected && <Activity size={15} aria-hidden="true" />}
                   </button>
                 )
               })}
@@ -1390,10 +1393,11 @@ function Workbench({
             <ChevronDown size={14} />
           </button>
         </div>
-        <nav>
+        <nav aria-label="工作台">
           <button
             title="调试台"
             className="active"
+            aria-current="page"
             onClick={() => {
               locate(undefined)
               expand(false)
@@ -1520,7 +1524,7 @@ function Workbench({
                     AI 工程师
                   </button>
                   <button title="AI 使用情况" onClick={() => open('usage')}>
-                    用量 ↗
+                    用量 <ArrowRight size={13} aria-hidden="true" />
                   </button>
                 </div>
                 <TaskStrip p={p} follow={follow.current} stop={follow.stop} show={() => open('coach')} />

@@ -310,6 +310,7 @@ export const Workspace = memo(function Workspace({
             <button
               disabled={flatOnly}
               title={flatOnly ? 'WebGL 不可用' : '三维板卡'}
+              aria-pressed={!flat && !net}
               className={!flat && !net ? 'chosen' : ''}
               onClick={() => {
                 setNet(false)
@@ -319,6 +320,7 @@ export const Workspace = memo(function Workspace({
               3D
             </button>
             <button
+              aria-pressed={flat && !net}
               className={flat && !net ? 'chosen' : ''}
               onClick={() => {
                 setNet(false)
@@ -327,7 +329,7 @@ export const Workspace = memo(function Workspace({
             >
               2D
             </button>
-            <button className={net ? 'chosen' : ''} onClick={() => setNet(true)}>
+            <button aria-pressed={net} className={net ? 'chosen' : ''} onClick={() => setNet(true)}>
               网络图
             </button>
           </div>
@@ -400,6 +402,7 @@ export const Workspace = memo(function Workspace({
                 </svg>
                 <button
                   className={'mark ' + m.kind}
+                  aria-label={pointName(m)}
                   title={pointName(m)}
                   onClick={() => onPick(m)}
                   style={{ left: x, top: y, width: sz * 1.7, height: sz * 1.7 }}

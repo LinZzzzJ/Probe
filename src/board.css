@@ -144,3 +144,62 @@
 .center {
   container-type: inline-size;
 }
+
+/* Keep the moving board itself outside the material layer. */
+.workspace :is(.tools, .views, .face, .topTools),
+.center .return {
+  background: var(--glass);
+  backdrop-filter: var(--material);
+  border-radius: 28px;
+  box-shadow: var(--rim), var(--shade);
+}
+.workspace .face {
+  padding-inline: 12px;
+}
+.workspace .topTools {
+  padding-inline: 3px;
+}
+.workspace :is(.tools, .views) button,
+.workspace .topTools button:not(.layerList button) {
+  border-radius: 22px;
+}
+.workspace .views .chosen {
+  color: var(--blue);
+  background: var(--pale);
+  box-shadow: none;
+}
+.workspace .tag {
+  background: var(--float);
+  box-shadow: var(--shade);
+  border-radius: 18px;
+}
+.workspace .tag:hover:not(:disabled) {
+  box-shadow: 0 0 0 2px currentColor;
+}
+.workspace .tag span {
+  font-variant-numeric: tabular-nums;
+}
+.workspace .tools .ratio {
+  font-variant-numeric: tabular-nums;
+}
+@container (max-width: 500px) {
+  .workspace .face {
+    left: 6px;
+    padding-inline: 9px;
+  }
+  .workspace .views button {
+    padding-inline: 6px;
+  }
+}
+@container (max-width: 345px) {
+  .workspace .views {
+    left: 46%;
+  }
+  .workspace .tools {
+    padding: 3px;
+    gap: 0;
+  }
+  .workspace .tools button {
+    width: 27px;
+  }
+}

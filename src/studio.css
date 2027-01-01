@@ -143,10 +143,10 @@ dialog:has(.hub) {
 }
 @media (min-width: 1011px) {
   main .layout:not(.hideList) {
-    --list: min(27vw, var(--listWidth, clamp(188px, 15.5vw, 246px)));
+    --list: min(27vw, var(--listWidth, clamp(198px, 16vw, 266px)));
   }
   main .layout:not(.hideGuide) {
-    --guide: min(34vw, var(--guideWidth, clamp(286px, 22.4vw, 372px)));
+    --guide: min(34vw, var(--guideWidth, clamp(294px, 23.5vw, 390px)));
   }
   main .layout .right {
     overflow: visible;
