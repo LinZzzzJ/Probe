@@ -10,6 +10,7 @@ import { Critique } from './Critique'
 import { caption, profileId, presets } from './profiles'
 import './research.css'
 const goals = {
+  netlist: '器件解读',
   diagnosis: '故障定位',
   plan: '测试规划',
   design: '设计复核',
@@ -19,6 +20,7 @@ const goals = {
 type Props = {
   quick: () => void
   signalTask: boolean
+  topic?: import('./reasoning').Topic
   planTask: boolean
   preview: (ids: string[]) => void
   p: Project
@@ -42,14 +44,15 @@ export function Research({
   quick,
   signalTask,
   planTask,
+  topic,
   preview,
 }: Props) {
   const [config, model] = useState(initial)
   const profiles = presets(initial)
   const [task, choose] = useState<keyof typeof goals>(
-      signalTask ? 'signal' : planTask ? 'plan' : 'diagnosis'
+      topic?.task ?? (signalTask ? 'signal' : planTask ? 'plan' : 'diagnosis')
     ),
-    [question, type] = useState(''),
+    [question, type] = useState(topic?.question || ''),
     [omit, hide] = useState<string[]>([
       '资料摘录',
       '测量记录',
@@ -70,9 +73,9 @@ export function Research({
     resultArea.current?.closest('dialog')?.scrollTo(0, 0)
   }, [result?.when])
   const evidence = useMemo(() => {
-    const extra = prior ? additional(p, prior) : []
+    const extra = prior ? additional(p, prior) : topic?.extra || []
     return [...collect(p, question, mode, value).slice(0, 100 - extra.length), ...extra]
-  }, [p, question, mode, value, prior])
+  }, [p, question, mode, value, prior, topic])
   const old = prior ? describePrior(prior) : undefined
   const groups = [...new Set(evidence.map((r) => r.group))]
   const selected = evidence.filter((r) => !omit.includes(r.group))
@@ -203,20 +206,22 @@ export function Research({
               </select>
             )}
             <div className="pills">
-              {(Object.keys(goals) as (keyof typeof goals)[]).map((t) => (
-                <button
-                  key={t}
-                  disabled={busy}
-                  className={!prior && t === task ? 'chosen' : ''}
-                  onClick={() => {
-                    resume(undefined)
-                    choose(t)
-                    set(undefined)
-                  }}
-                >
-                  {goals[t]}
-                </button>
-              ))}
+              {(Object.keys(goals) as (keyof typeof goals)[])
+                .filter((t) => t !== 'netlist' || topic?.task === t)
+                .map((t) => (
+                  <button
+                    key={t}
+                    disabled={busy}
+                    className={!prior && t === task ? 'chosen' : ''}
+                    onClick={() => {
+                      resume(undefined)
+                      choose(t)
+                      set(undefined)
+                    }}
+                  >
+                    {goals[t]}
+                  </button>
+                ))}
             </div>
             {prior && (
               <div className="statPanel">

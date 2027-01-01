@@ -1,3 +1,63 @@
+dialog:has(.atlas) {
+  width: min(960px, 96vw);
+}
+.atlas input {
+  max-width: 340px;
+}
+.atlasGrid {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 22px;
+}
+.partRail {
+  max-height: 61vh;
+  overflow: auto;
+  border-right: 1px solid var(--line);
+  padding-right: 12px;
+}
+.partRail button {
+  display: grid;
+  text-align: left;
+  grid-template-columns: minmax(38px, auto) 1fr;
+  justify-content: start;
+  align-items: start;
+  padding: 10px;
+  width: 100%;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.partRail button.selected {
+  background: var(--pale);
+  color: var(--blue);
+}
+.partRail small {
+  display: block;
+  margin-top: 4px;
+}
+.netCards {
+  max-height: 42vh;
+  overflow: auto;
+  display: grid;
+  gap: 10px;
+}
+.netCards article {
+  padding: 14px;
+  border-radius: 12px;
+  display: grid;
+  gap: 9px;
+  background: var(--light);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 660px) {
+  .atlasGrid {
+    grid-template-columns: 1fr;
+  }
+  .partRail {
+    max-height: 16vh;
+    border: 0;
+  }
+}
 dialog:has(.ledger) {
   width: min(830px, 96vw);
 }

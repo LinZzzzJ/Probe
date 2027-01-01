@@ -86,8 +86,11 @@ import { advance } from './sequence'
 import { ListChecks } from 'lucide-react'
 import { Usage, UsageButton } from './Usage'
 import { Sparkles } from 'lucide-react'
+import { Atlas } from './Atlas'
+import type { Topic } from './reasoning'
 type Panel =
   | 'home'
+  | 'atlas'
   | 'usage'
   | 'sequence'
   | 'quality'
@@ -115,6 +118,7 @@ type Panel =
 const titles: Record<Panel, string> = {
   search: '快速查找',
   home: '工程首页',
+  atlas: '电路图谱',
   usage: 'AI 用量',
   sequence: '测试序列',
   quality: '良品对比与故障库',
@@ -140,6 +144,7 @@ const titles: Record<Panel, string> = {
   reset: '开始新一轮测试',
 }
 const englishTitles: Record<Panel, string> = {
+  atlas: 'Circuit graph',
   usage: 'AI usage',
   search: 'Search',
   home: 'Workspace',
@@ -334,6 +339,7 @@ function Workbench({
     [signalTask, waveReview] = useState(false),
     [backToStudy, fromStudy] = useState(false),
     [planTask, planReview] = useState(false),
+    [topic, subject] = useState<Topic>(),
     [suggested, previewOrder] = useState<string[]>(),
     [stations, rememberStation] = useState<DeviceConfig[]>([]),
     [guided, guide] = useState(readPreference('guided') === '1'),
@@ -468,6 +474,7 @@ function Workbench({
     fromStudy(false)
     waveReview(false)
     planReview(false)
+    subject(undefined)
     previewOrder(undefined)
     fail('')
     setPanel(x)
@@ -649,6 +656,10 @@ function Workbench({
     if (saveBeforeCheck) record(index)
     else go(index)
   }
+  function investigate(t: Topic) {
+    open('research')
+    subject(t)
+  }
   const studio: StudioProps = { p, open, close, load: useProject, update: store }
   const content: Partial<Record<Panel, () => ReactNode>> = {
     sheet: () => <Sheet board={board} pt={found ?? s?.point} locate={inspect} />,
@@ -657,6 +668,7 @@ function Workbench({
     topology: () => <Topology p={p} update={store} locate={inspect} />,
     research: () => (
       <Research
+        topic={topic}
         signalTask={signalTask}
         planTask={planTask}
         preview={(ids) => {
@@ -748,6 +760,16 @@ function Workbench({
       />
     ),
     usage: () => <Usage settings={() => open('settings')} />,
+    atlas: () => (
+      <Atlas
+        p={p}
+        mode={device.mode}
+        locate={inspect}
+        go={go}
+        review={investigate}
+        topology={() => open('topology')}
+      />
+    ),
     home: () => <Hub {...studio} locked={wait} />,
     preferences: () => (
       <Preferences
@@ -789,6 +811,7 @@ function Workbench({
     explore: () => (
       <>
         <div className="pills">
+          <button onClick={() => open('atlas')}>电路图谱</button>
           <button onClick={() => open('topology')}>系统拓扑</button>
           <button onClick={() => open('sheet')}>原理图</button>
           <button onClick={() => open('photo')}>实物对齐</button>

@@ -8,6 +8,7 @@ export type Destination =
       kind: 'command'
       panel:
         | 'home'
+        | 'atlas'
         | 'usage'
         | 'sequence'
         | 'quality'
@@ -47,6 +48,7 @@ export function buildIndex(board: Board, steps: Step[], pins: Point[]) {
     )
   )
   const actions: Match[] = [
+    item('电路图谱', '器件引脚与测试覆盖', { kind: 'command', panel: 'atlas' }, '芯片 拓扑 启动条件 关系'),
     item('AI 用量', '调用记录与费用', { kind: 'command', panel: 'usage' }, 'token 成本 费用 使用情况'),
     item('测试序列', '自动化与批量判定', { kind: 'command', panel: 'sequence' }, '自动化 CSV 测试序列'),
     item('良品对比与故障库', '工况与维修记录', { kind: 'command', panel: 'quality' }, '基准 维修 报告'),
