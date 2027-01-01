@@ -13,6 +13,7 @@ export type Study = {
   missing: string[]
 }
 export type Investigation = {
+  review?: { study: Study; model: string; when: string }
   question: string
   model: string
   when: string

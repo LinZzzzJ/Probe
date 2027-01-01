@@ -77,6 +77,7 @@ import { Sheet, Photo } from './Sheet'
 import { Library } from './Library'
 import { Topology } from './Topology'
 import { Research } from './Research'
+import { remember } from './profiles'
 import { routed } from './reasoning'
 import { Wave } from './Wave'
 type Panel =
@@ -290,6 +291,7 @@ function Workbench({
     [toast, notify] = useState(warning)
   const [manual, type] = useState(''),
     [hardware, reading] = useState<number>(),
+    [signalTask, waveReview] = useState(false),
     [recorded, markRecorded] = useState(false),
     [tick, time] = useState(0)
   const sizing = useSizing()
@@ -417,6 +419,7 @@ function Workbench({
     }
   }
   const open = useCallback((x: Panel) => {
+    waveReview(false)
     fail('')
     setPanel(x)
     toggleLeft(false)
@@ -576,6 +579,8 @@ function Workbench({
     topology: () => <Topology p={p} update={store} locate={inspect} />,
     research: () => (
       <Research
+        signalTask={signalTask}
+        quick={() => open('ai')}
         p={p}
         config={config}
         mode={device.mode}
@@ -586,7 +591,17 @@ function Workbench({
         locked={wait}
       />
     ),
-    wave: () => <Wave p={p} update={store} locked={wait} research={() => open('research')} />,
+    wave: () => (
+      <Wave
+        p={p}
+        update={store}
+        locked={wait}
+        research={() => {
+          open('research')
+          waveReview(true)
+        }}
+      />
+    ),
     home: () => <Hub {...studio} locked={wait} />,
     preferences: () => (
       <Preferences
@@ -799,6 +814,7 @@ function Workbench({
     ),
   }
   function applyConfig(a: ApiConfig) {
+    remember(a)
     configure(a)
     const { provider, model, baseUrl } = a
     if (!/[?#@]/.test(baseUrl))

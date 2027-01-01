@@ -4,6 +4,8 @@ import { api, sources, type ApiConfig, type Mode } from './model'
 import type { Project } from './storage'
 import { stepTitle } from './labels'
 import { collect, triage, actionIndex, type Study, type Investigation } from './reasoning'
+import { Critique } from './Critique'
+import { caption, profileId, presets } from './profiles'
 import './research.css'
 const goals = {
   diagnosis: '故障定位',
@@ -13,6 +15,8 @@ const goals = {
   signal: '波形复核',
 }
 type Props = {
+  quick: () => void
+  signalTask: boolean
   p: Project
   config: ApiConfig
   mode: Mode
@@ -22,10 +26,23 @@ type Props = {
   settings: () => void
   locked: (b: boolean) => void
 }
-export function Research({ p, config, mode, value, go, update, settings, locked }: Props) {
-  const [task, choose] = useState<keyof typeof goals>('diagnosis'),
+export function Research({
+  p,
+  config: initial,
+  mode,
+  value,
+  go,
+  update,
+  settings,
+  locked,
+  quick,
+  signalTask,
+}: Props) {
+  const [config, model] = useState(initial)
+  const profiles = presets(initial)
+  const [task, choose] = useState<keyof typeof goals>(signalTask ? 'signal' : 'diagnosis'),
     [question, type] = useState(''),
-    [omit, hide] = useState<string[]>([]),
+    [omit, hide] = useState<string[]>(['资料摘录', '测量记录', '器件']),
     [result, set] = useState<Investigation>(),
     [busy, wait] = useState(false),
     [error, fail] = useState('')
@@ -50,7 +67,7 @@ export function Research({ p, config, mode, value, go, update, settings, locked 
       set({
         study,
         question: message,
-        model: config.model,
+        model: caption(config),
         when: new Date().toISOString(),
         evidence: selected,
         steps: p.steps.map((t) => t.id),
@@ -67,7 +84,7 @@ export function Research({ p, config, mode, value, go, update, settings, locked 
     if (!result) return
     const i = actionIndex(id, result, p.steps)
     return i >= 0 ? (
-      <button className="link" onClick={() => go(i)}>
+      <button className="link" disabled={busy} onClick={() => go(i)}>
         {id} · {stepTitle(p.steps[i])}
         <ChevronRight size={14} />
       </button>
@@ -78,9 +95,14 @@ export function Research({ p, config, mode, value, go, update, settings, locked 
   return (
     <div className="research">
       <section>
-        <h3>
-          本地排查 <small>· {sources[mode]}</small>
-        </h3>
+        <div className="between">
+          <h3>
+            本地排查 <small>· {sources[mode]}</small>
+          </h3>
+          <button className="link" onClick={quick} disabled={busy}>
+            单次问答
+          </button>
+        </div>
         <div className="rows">
           {rows.slice(0, 40).map(({ s, row, reason, index }) => (
             <button key={s.id} className="row" disabled={busy} onClick={() => go(index)}>
@@ -112,6 +134,23 @@ export function Research({ p, config, mode, value, go, update, settings, locked 
             {config.model || '设置模型'}
           </button>
         </div>
+        {profiles.length > 0 && (
+          <select
+            aria-label="分析模型"
+            disabled={busy}
+            value={profileId(config)}
+            onChange={(e) => {
+              const v = profiles.find((x) => profileId(x) === e.target.value)
+              if (v) model(v)
+            }}
+          >
+            {profiles.map((v) => (
+              <option value={profileId(v)} key={profileId(v)}>
+                {caption(v)}
+              </option>
+            ))}
+          </select>
+        )}
         <div className="pills">
           {(Object.keys(goals) as (keyof typeof goals)[]).map((t) => (
             <button
@@ -136,6 +175,7 @@ export function Research({ p, config, mode, value, go, update, settings, locked 
           onChange={(e) => type(e.target.value)}
           placeholder="描述现象、工况或希望验证的问题"
         />
+        <small>选择发送范围 · 已选 {selected.length} 条</small>
         <div className="pills">
           {groups.map((g) => (
             <button
@@ -207,10 +247,27 @@ export function Research({ p, config, mode, value, go, update, settings, locked 
             {result.study.missing.map((m, i) => (
               <p key={i}>待补充 · {m}</p>
             ))}
+            <Critique
+              key={result.when}
+              config={config}
+              result={result}
+              save={set}
+              busy={busy}
+              locked={(v) => {
+                wait(v)
+                locked(v)
+              }}
+            />
             {!saved.includes(result) && (
               <button
                 className="secondary"
-                onClick={() => update({ ...p, investigations: [result, ...saved].slice(0, 30) })}
+                disabled={busy}
+                onClick={() =>
+                  update({
+                    ...p,
+                    investigations: [result, ...saved.filter((x) => x.when !== result.when)].slice(0, 30),
+                  })
+                }
               >
                 保存分析与依据 · 最近 30 份
               </button>

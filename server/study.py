@@ -35,7 +35,13 @@ def request(payload, question):
         if not isinstance(body, str) or not 1 <= len(body) <= 1000 or not body.strip():
             raise ValueError("单条依据上限为 1000 字。")
         selected[key] = body
-    return INSTRUCTIONS + "\n本次任务为" + GOALS[task], json.dumps({"question": question, "evidence": selected}, ensure_ascii=False), set(selected)
+    message = {"question": question, "evidence": selected}
+    if task == "critique":
+        prior = payload.get("prior")
+        if not isinstance(prior, str) or not 1 <= len(prior) <= 6000:
+            raise ValueError("复核需要原模型意见。")
+        message["unverifiedPriorOpinion"] = prior
+    return INSTRUCTIONS + "\n本次任务为" + GOALS[task], json.dumps(message, ensure_ascii=False), set(selected)
 
 
 def parse(answer, keys):

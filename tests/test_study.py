@@ -18,6 +18,13 @@ class Review(unittest.TestCase):
             self.assertEqual(ai.ask({**REQUEST,"provider":provider}),{"study":SAMPLE})
             self.assertNotIn("PRIVATE",json.dumps(post.call_args.args[-1]))
 
+    def test_second_opinion_is_not_evidence(self):
+        _, prompt, keys = study.request({**REQUEST, "task":"critique","prior":"alternative"}, "check")
+        self.assertIn("alternative", prompt)
+        self.assertEqual(keys, {"S2", "E1"})
+        with self.assertRaises(ValueError):
+            study.request({**REQUEST, "task":"critique"}, "check")
+
     def test_foreign_and_duplicate_references_rejected(self):
         for order in [["S3"],["S2","S2"],["E1"]]:
             with self.assertRaises(ValueError):

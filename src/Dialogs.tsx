@@ -35,6 +35,7 @@ import {
   componentLocation,
 } from './model'
 import { deviation, measurementContext, type nextCheck } from './diagnostics'
+import { presets, profileId, caption, forget } from './profiles'
 import { stepTitle } from './labels'
 import { latestByStep } from './workflow'
 import './diagnostics.css'
@@ -235,6 +236,7 @@ export function AiDialog({
 }) {
   const [a, set] = useState(config),
     [settings, setup] = useState(!ask)
+  const [profiles, refresh] = useState(() => presets(config))
   const [share, include] = useState(true)
   const connected = !!(a.baseUrl.trim() && a.model.trim())
   const context = measurementContext(step, reading, device, previous)
@@ -271,6 +273,38 @@ export function AiDialog({
     <>
       {settings ? (
         <>
+          {profiles.length > 0 && (
+            <div className="flowBar">
+              <select
+                aria-label="模型配置"
+                disabled={busy}
+                value={profiles.some((x) => profileId(x) === profileId(a)) ? profileId(a) : ''}
+                onChange={(e) => {
+                  const v = profiles.find((x) => profileId(x) === e.target.value)
+                  update(v || { provider: 'openai', baseUrl: '', model: '', apiKey: '' })
+                }}
+              >
+                <option value="">新增配置</option>
+                {profiles.map((x) => (
+                  <option key={profileId(x)} value={profileId(x)}>
+                    {caption(x)}
+                  </option>
+                ))}
+              </select>
+              <button
+                disabled={busy || !profiles.some((x) => profileId(x) === profileId(a))}
+                className="link"
+                onClick={() => {
+                  forget(a)
+                  refresh(profiles.filter((x) => profileId(x) !== profileId(a)))
+                  update({ baseUrl: '', model: '', apiKey: '' })
+                  if (profileId(config) === profileId(a)) apply({ ...a, baseUrl: '', model: '', apiKey: '' })
+                }}
+              >
+                移除配置
+              </button>
+            </div>
+          )}
           <div className="segment full">
             {(['openai', 'anthropic'] as const).map((p) => (
               <button
@@ -304,7 +338,7 @@ export function AiDialog({
               disabled={busy}
               value={a.model}
               placeholder="模型 ID"
-              onChange={(e) => update({ model: e.target.value })}
+              onChange={(e) => update({ model: e.target.value, apiKey: '' })}
             />
           </label>
           <label>
