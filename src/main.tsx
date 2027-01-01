@@ -1453,6 +1453,7 @@ function Workbench({
             current={current}
             mode={device.mode}
             value={value}
+            open={open}
             blocked={!!panel || busy || !!found}
             go={go}
             notify={notify}

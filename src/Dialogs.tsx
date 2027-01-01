@@ -864,12 +864,34 @@ export function Report({ session, go }: { session: Project; go: (i: number) => v
         {board.format} · {active ? '本轮' : '全部记录'} · 每步取最新结果
       </p>
       <div className="summary">
-        {['通过', '异常', '待确认', '未测'].map((label) => (
-          <div key={label} data-verdict={label}>
-            <b>{results.filter((r) => (r?.verdict || '未测') === label).length}</b>
-            {label}
-          </div>
-        ))}
+        {['通过', '异常', '待确认', '未测'].map((label) => {
+          const count = results.filter((r) => (r?.verdict || '未测') === label).length
+          return (
+            <div key={label} data-verdict={label}>
+              <b>
+                <svg viewBox="0 0 60 60" aria-hidden="true">
+                  <circle cx="30" cy="30" r="26" fill="none" stroke="var(--control)" strokeWidth="4" />
+                  {count > 0 && (
+                    <circle
+                      cx="30"
+                      cy="30"
+                      r="26"
+                      pathLength="100"
+                      fill="none"
+                      transform="rotate(-90 30 30)"
+                      stroke="currentColor"
+                      strokeWidth="4"
+                      strokeLinecap="round"
+                      strokeDasharray={(100 * count) / results.length + ' 100'}
+                    />
+                  )}
+                </svg>
+                {count}
+              </b>
+              {label}
+            </div>
+          )
+        })}
       </div>
       <div className="rows">
         {!h.length && <p>暂无记录</p>}

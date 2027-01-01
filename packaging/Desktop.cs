@@ -201,6 +201,8 @@ sealed class Workbench : Form
                             if (closing || spatial != source) return;
                             if (reply == "return") { Activate(); reply = "closed"; }
                             if (reply == "closed" || reply == "failed") CloseSpace();
+                            else if (reply == "pilot" || reply == "bench" || reply == "report" ||
+                                     reply == "sequence" || reply == "explore") Activate();
                             else if (!reply.StartsWith("step:")) return;
                             view.CoreWebView2.PostWebMessageAsString(reply);
                         }));

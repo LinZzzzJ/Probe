@@ -29,11 +29,12 @@ type Props = {
   value?: number
   mode: Mode
   blocked: boolean
+  open: (target: 'pilot' | 'bench' | 'report' | 'sequence' | 'explore') => void
   go: (index: number) => void
   notify: (s: string) => void
 }
 
-export function Spatial({ board, steps, current, value, mode, blocked, go, notify }: Props) {
+export function Spatial({ board, steps, current, value, mode, blocked, go, open, notify }: Props) {
   const [active, set] = useState(false)
   const dark = useSyncExternalStore(subscribe, isDark)
   const step = steps[current]
@@ -45,13 +46,22 @@ export function Spatial({ board, steps, current, value, mode, blocked, go, notif
       if (data === 'closed' || data === 'failed') {
         set(false)
         if (data === 'failed') notify('空间视图不可用，仍可使用工作台。')
+      } else if (
+        !blocked &&
+        (data === 'pilot' ||
+          data === 'bench' ||
+          data === 'report' ||
+          data === 'sequence' ||
+          data === 'explore')
+      ) {
+        open(data)
       } else if (!blocked && /^step:\d+$/.test(data)) {
         go(Number(data.slice(5)))
       }
     }
     link.addEventListener('message', message)
     return () => link.removeEventListener('message', message)
-  }, [active, go, blocked, notify])
+  }, [active, go, open, blocked, notify])
   useEffect(() => {
     if (!link || !active) return
     if (!board.width || !board.height) {

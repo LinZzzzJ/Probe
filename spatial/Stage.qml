@@ -168,17 +168,30 @@ Rectangle {
     Shortcut { sequence: "Escape"; onActivated: root.clearView ? root.clearView=false : session.request("return") }
     Glass {
         scene: space; dark: root.night; solid: !!root.dataSet.solid
-        width: Math.min(root.width-48, 590); height: 52
+        width: Math.min(root.width-32, 840); height: 52
         x: (parent.width-width)/2; y: 22
         Text {
-            x: 22; width: parent.width-160; anchors.verticalCenter: parent.verticalCenter
+            x: 22; width: parent.width-routes.width-42; anchors.verticalCenter: parent.verticalCenter
             textFormat: Text.PlainText; elide: Text.ElideRight; color: root.ink
             text: root.dataSet.name || "Probe"; font.pixelSize: 17; font.weight: Font.DemiBold
         }
-        Action {
+        Row {
+            id: routes
             x: parent.width-width-7; anchors.verticalCenter: parent.verticalCenter
-            ink: root.ink; label: "返回工作台"; motion: root.motion
-            onInvoked: session.request("return")
+            Repeater {
+                model: ["电路", "序列", "报告", "仪器", "AI 引导"]
+                Action {
+                    required property string modelData
+                    required property int index
+                    ink: root.ink; label: modelData; motion: root.motion
+                    enabled: !root.dataSet.blocked
+                    onInvoked: session.request(["explore", "sequence", "report", "bench", "pilot"][index])
+                }
+            }
+            Action {
+                ink: root.ink; label: "返回工作台"; motion: root.motion; active: true
+                onInvoked: session.request("return")
+            }
         }
     }
     Panel {
