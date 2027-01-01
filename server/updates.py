@@ -50,7 +50,11 @@ def check(payload, current):
         if meta.get("draft") or meta.get("prerelease") or not meta["tag_name"].startswith("v"):
             raise ValueError("没有稳定版本。")
         latest = meta["tag_name"][1:]
-        newer = version(latest) > version(current)
+        current_core, _, preview = current.partition("-")
+        # 1.0.0 to 4.0.1 were historical numbering. Never suggest downgrading to one of them.
+        new, installed = version(latest), version(current_core)
+        historical = (1, 0, 0) <= new <= (4, 0, 1) and int(meta.get("id", 0)) <= 506159216
+        newer = not historical and (new > installed or (bool(preview) and new == installed))
         result = {"version": latest, "newer": newer}
         if not newer and action == "check":
             return result

@@ -96,8 +96,10 @@ import { FaultTree } from './FaultTree'
 import { Memory } from './Memory'
 import { assigned } from './profiles'
 import { Roster } from './Roster'
+import { Bench } from './Bench'
 type Panel =
   | 'home'
+  | 'bench'
   | 'roster'
   | 'memory'
   | 'faultTree'
@@ -131,6 +133,7 @@ type Panel =
 const titles: Record<Panel, string> = {
   search: '快速查找',
   home: '工程首页',
+  bench: '仪器管理中心',
   roster: '模型分工',
   memory: '工程记忆',
   faultTree: '故障树',
@@ -162,6 +165,7 @@ const titles: Record<Panel, string> = {
   reset: '开始新一轮测试',
 }
 const englishTitles: Record<Panel, string> = {
+  bench: 'Instrument center',
   roster: 'Model routing',
   memory: 'Engineering memory',
   faultTree: 'Fault tree',
@@ -887,6 +891,7 @@ function Workbench({
     ),
     memory: () => <Memory p={p} review={investigate} quality={() => open('quality')} />,
     roster: () => <Roster config={config} settings={() => open('settings')} />,
+    bench: () => <Bench settings={() => open('device')} wave={() => open('wave')} />,
     home: () => <Hub {...studio} locked={wait} />,
     preferences: () => (
       <Preferences
@@ -941,6 +946,9 @@ function Workbench({
     ),
     device: () => (
       <>
+        <button className="link" onClick={() => open('bench')}>
+          仪器管理中心 →
+        </button>
         <button className="link" onClick={() => open('wave')}>
           波形工作台 · MSO / CSV →
         </button>
@@ -1330,7 +1338,7 @@ function Workbench({
             <Search size={17} />
             <kbd>Ctrl K</kbd>
           </button>
-          <button title="仪器设置" aria-label="仪器设置" onClick={() => open('device')}>
+          <button title="仪器管理中心" aria-label="仪器管理中心" onClick={() => open('bench')}>
             <PlugZap size={17} />
             <span>{en ? 'Devices' : '仪器'}</span>
           </button>

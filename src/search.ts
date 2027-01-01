@@ -8,6 +8,7 @@ export type Destination =
       kind: 'command'
       panel:
         | 'home'
+        | 'bench'
         | 'roster'
         | 'memory'
         | 'faultTree'
@@ -53,6 +54,12 @@ export function buildIndex(board: Board, steps: Step[], pins: Point[]) {
     )
   )
   const actions: Match[] = [
+    item(
+      '仪器管理中心',
+      'openEXP 型号、操作与联动',
+      { kind: 'command', panel: 'bench' },
+      '设备 示波器 电源 负载 调试'
+    ),
     item('模型分工', '为不同任务选择服务', { kind: 'command', panel: 'roster' }, '模型 分工 视觉'),
     item('工程记忆', '历史排查与团队案例', { kind: 'command', panel: 'memory' }, '记忆 案例 检索'),
     item('故障树', '比较异常解释与反例', { kind: 'command', panel: 'faultTree' }, '假设 故障树 排查'),

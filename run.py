@@ -17,7 +17,7 @@ from urllib.parse import urlsplit, unquote
 from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parent
-VERSION = "4.0.1"
+VERSION = "0.5.0-alpha.1"
 STATIC = ROOT / 'dist'
 MAX = 48 * 1024 * 1024
 mimetypes.add_type("application/javascript", ".js")
@@ -26,6 +26,9 @@ mimetypes.add_type("application/wasm", ".wasm")
 
 
 def dispatch(path, data):
+    if path == "/api/bench":
+        from server import bench
+        return bench.request(data)
     if path == "/api/updates":
         from server import updates
         return updates.check(data, VERSION)
@@ -142,7 +145,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             self.connection.settimeout(25)
             size = int(self.headers.get('Content-Length', '0'))
-            if size <= 0 or size > (MAX if self.path in ("/api/import","/api/library") else (3900000 if self.path == "/api/ai" else 65536)):
+            if size <= 0 or size > (MAX if self.path in ("/api/import","/api/library") else (3900000 if self.path in ("/api/ai","/api/bench") else 65536)):
                 return self.reply(413, {"error":"请求过大或缺少内容"})
             body = json.loads(self.rfile.read(size))
             if not isinstance(body, dict):

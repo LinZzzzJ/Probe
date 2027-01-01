@@ -23,13 +23,14 @@ def build():
         for name in ("Desktop.cs", "Installer.cs", "probe.ico", *sdk):
             (work / name).write_bytes((CACHE / name).read_bytes())
         version = json.loads((CACHE / "package.json").read_bytes())["version"]
-        if not re.fullmatch(r"\d+\.\d+\.\d+", version, re.ASCII) or max(map(int, version.split("."))) > 65534:
+        numeric = version.partition("-")[0]
+        if not re.fullmatch(r"\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.[1-9]\d*)?", version, re.ASCII) or max(map(int, numeric.split("."))) > 65534:
             raise SystemExit("Invalid Windows version")
         info = ('using System.Reflection;\n'
                 '[assembly: AssemblyProduct("Probe")]\n'
                 f'[assembly: AssemblyInformationalVersion("{version}")]\n'
-                f'[assembly: AssemblyVersion("{version}.0")]\n'
-                f'[assembly: AssemblyFileVersion("{version}.0")]\n')
+                f'[assembly: AssemblyVersion("{numeric}.0")]\n'
+                f'[assembly: AssemblyFileVersion("{numeric}.0")]\n')
         flags = [compiler, "/nologo", "/codepage:65001", "/target:winexe", "/platform:x64", "/optimize+",
                  "/win32icon:probe.ico", "/r:System.Drawing.dll", "/r:System.Windows.Forms.dll"]
         for source, name, title, refs in (("Desktop.cs", "Probe.exe", "Probe", sdk),

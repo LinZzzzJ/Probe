@@ -1,4 +1,8 @@
-# 用 openEXP 读取万用表与示波器
+# openEXP 仪器管理中心
+
+打开「仪器 → 型号库」读取本机 openEXP 的通用型号、通道、参数范围和专用工作块。使用包含 bench_profiles、native_operations、operation_index 和 experiment_model 的版本。型号和动作数量随本机 SDK 变化。相同型号下分别列出 VISA 和专用操作。未注册的 BDM_36F2E、BDM_36F8 属于上游占位型号。仪器管理中心不安装驱动。
+
+## 单点读数
 
 Probe 将一次已确认的测量交给本机 openEXP，复用其多品牌仪器工作块。openEXP 负责检查 VISA 地址、管理会话、核验厂商与型号、检查万用表面板功能、发送查询、解析数值和释放连接。Probe 不包含仪器驱动或任意命令入口。
 
@@ -28,7 +32,7 @@ Probe 将一次已确认的测量交给本机 openEXP，复用其多品牌仪器
 
 ## 本机配置
 
-以 openEXP 1.5.0 源码版本为基准，需要 `source/code/detector_gui/bench_blocks.py` 和 `bench_profiles.py`，以及 openEXP 的 Python 3.12 环境和依赖 NumPy、PyVISA、pyserial。读取硬件还需要对应操作系统的 VISA 后端和设备驱动。无需打开 openEXP 图形界面。
+以本地 openEXP 的已配置源码树为准，需要 `source/code/detector_gui/bench_blocks.py` 和 `bench_profiles.py`，以及 openEXP 的 Python 3.12 环境和依赖 NumPy、PyVISA、pyserial。读取硬件还需要对应操作系统的 VISA 后端和设备驱动。无需打开 openEXP 图形界面。
 
 可在启动 Probe 前给当前终端设置环境变量。只指向自己核实过的源码及解释器。已设置 `PROBE_OPENEXP_ROOT` 时，会忽略本地 JSON，默认使用该源码库下的 `source/.venv`。
 

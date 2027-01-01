@@ -64,7 +64,7 @@ def desktop(files, version, offline):
 # No directory copy, tracked-tree export or recursive glob. New files need review.
 APP = (
     "run.py", "CHANGELOG.md",
-    "server/updates.py", "server/study.py", "server/library.py", "server/__init__.py", "server/ai.py", "server/instruments.py", "server/eda.py",
+    "server/bench.py", "server/bench_sdk.py", "server/updates.py", "server/study.py", "server/library.py", "server/__init__.py", "server/ai.py", "server/instruments.py", "server/eda.py",
     "server/altium.py", "server/eda_kicad.py", "server/eda_easyeda.py", "server/eda_model.py",
     "examples/AltiumPulse.PcbDoc", "examples/AltiumPulse.SchDoc", "examples/AltiumPulse.xml",
     "examples/Lid.stl", "examples/Pulse.kicad_pcb", "examples/Pulse.kicad_sch",

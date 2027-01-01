@@ -41,7 +41,7 @@ static class Installer
             string root = AppDomain.CurrentDomain.BaseDirectory;
             var files = Verify(root);
             string version = File.ReadAllText(Path.Combine(root,"version.txt"));
-            if (!Regex.IsMatch(version, @"\A\d+\.\d+\.\d+\z")) throw new Exception("版本号无效。");
+            if (!Regex.IsMatch(version, @"\A\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.[1-9]\d*)?\z")) throw new Exception("版本号无效。");
             string target = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                                          "Probe", "app", version);
             if (verify) return 0;

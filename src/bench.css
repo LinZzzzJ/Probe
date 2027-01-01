@@ -1,0 +1,343 @@
+dialog:has(.station) {
+  width: min(1140px, 96vw);
+  max-height: 94dvh;
+}
+dialog:has(.station) .body {
+  padding: 0;
+}
+.station {
+  --border: 1px solid var(--line);
+  font-size: 13px;
+  min-width: 0;
+  isolation: isolate;
+}
+.station button {
+  gap: 6px;
+}
+.station button:focus-visible,
+.station input:focus-visible,
+.station select:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -1px;
+}
+.station input,
+.station select,
+.station textarea {
+  font-size: 13px;
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+  color: var(--ink);
+  border-radius: 10px;
+  padding: 9px 10px;
+}
+.station .link {
+  gap: 5px;
+  white-space: nowrap;
+}
+.stationBar,
+.stationTabs,
+.opsBar,
+.slotFields,
+.rackStats,
+.instrumentHero,
+.opRow,
+.benchNote,
+.benchAlert {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.stationBar {
+  padding: 0 25px 14px;
+  border-bottom: var(--border);
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.stationTabs {
+  gap: 3px;
+  background: var(--light);
+  border-radius: 12px;
+  padding: 3px;
+  max-width: 100%;
+  overflow: auto;
+}
+.stationTabs button {
+  padding: 7px 13px;
+  border-radius: 9px;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 13px;
+}
+.stationTabs button.active {
+  background: var(--surface);
+  box-shadow: 0 1px 5px #13263720;
+  color: var(--ink);
+  font-weight: 600;
+}
+.stationTabs b {
+  font: 600 11px var(--numbers);
+  background: var(--pale);
+  color: var(--blue);
+  padding: 1px 6px;
+  border-radius: 7px;
+}
+.benchGrid {
+  display: grid;
+  grid-template-columns: clamp(220px, 22vw, 268px) minmax(0, 1fr);
+  height: min(660px, calc(92dvh - 126px));
+  min-height: 365px;
+}
+.rackRail,
+.instrumentDetail {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  min-width: 0;
+}
+.rackRail {
+  padding: 17px 14px 12px;
+  background: var(--light);
+  border-right: var(--border);
+}
+.rackSearch {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 11px;
+  border: 1px solid var(--stroke);
+  background: var(--surface);
+  border-radius: 10px;
+  color: var(--muted);
+  margin: 0;
+}
+.rackSearch:focus-within {
+  border-color: var(--blue);
+}
+.rackSearch svg {
+  flex-shrink: 0;
+}
+.station .rackSearch input {
+  border: 0;
+  background: none;
+  padding: 10px 0;
+  outline: none;
+  box-shadow: none;
+}
+.rackList,
+.opsList {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+.rackList button,
+.addStation {
+  padding: 10px 12px;
+  text-align: left;
+  width: 100%;
+  border-radius: 10px;
+}
+.rackList button {
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+.rackList button:hover {
+  background: var(--surface);
+}
+.rackList button.active,
+.addStation {
+  background: var(--pale);
+  color: var(--blue);
+}
+.rackList button div,
+.opRow > div {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+  overflow-wrap: anywhere;
+}
+.rackList button svg {
+  flex: none;
+}
+.rackList button small {
+  font-size: 11.5px;
+}
+.rackStats,
+.benchNote {
+  font-size: 12px;
+  gap: 6px;
+  color: var(--muted);
+}
+.rackStats i {
+  height: 7px;
+  width: 7px;
+  border-radius: 50%;
+  background: var(--green);
+}
+.rackStats button {
+  margin-left: auto;
+  padding: 6px;
+}
+.instrumentDetail {
+  padding: 18px 24px;
+  overflow: auto;
+}
+.instrumentHero {
+  gap: 20px;
+  background: linear-gradient(110deg, var(--light), var(--pale));
+  border-radius: 18px;
+  padding: 14px 22px;
+}
+.instrumentHero h2 {
+  font: 650 clamp(21px, 2.1vw, 29px) var(--numbers);
+  letter-spacing: -0.6px;
+  margin: 3px 0 4px;
+  overflow-wrap: anywhere;
+}
+.panelArt {
+  width: clamp(100px, 12vw, 154px);
+  flex-shrink: 0;
+  filter: drop-shadow(0 6px 5px #192d4d19);
+}
+.instrumentHero .primary {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.station .primary,
+.station .secondary {
+  padding: 9px 15px;
+  font-size: 13px;
+  min-height: 36px;
+  height: auto;
+  border-radius: 10px;
+  flex: none;
+  width: auto;
+}
+.slotFields {
+  align-items: end;
+  padding: 4px 0;
+}
+.slotFields label {
+  display: grid;
+  gap: 4px;
+  flex: 1;
+  color: var(--muted);
+  font-size: 12px;
+  min-width: 0;
+}
+.slotFields label:nth-child(2) {
+  flex: 2;
+}
+.opsBar .rackSearch {
+  flex: 1;
+  min-width: 0;
+}
+.opsBar select {
+  width: auto;
+  max-width: 44%;
+}
+.opsList {
+  min-height: 112px;
+}
+.opRow {
+  justify-content: space-between;
+  text-align: left;
+  padding: 11px 12px;
+  border-bottom: var(--border);
+  width: 100%;
+  min-width: 0;
+}
+.opRow small {
+  font-size: 11.5px;
+}
+.opRow > span {
+  font-size: 11px;
+  color: var(--muted);
+  border-radius: 7px;
+  padding: 4px 8px;
+  background: var(--light);
+  white-space: nowrap;
+}
+.opRow > span.sensitive {
+  color: var(--warn);
+  background: var(--warn-bg);
+}
+.benchAlert {
+  justify-content: space-between;
+  color: var(--danger);
+  padding: 5px 22px;
+  background: var(--fail-bg);
+  overflow-wrap: anywhere;
+}
+.waitBox {
+  display: grid;
+  gap: 13px;
+  place-content: center;
+  justify-items: center;
+  min-height: 240px;
+  padding: 18px;
+  color: var(--muted);
+}
+@media (max-width: 810px) {
+  .instrumentHero {
+    padding: 12px;
+    gap: 9px;
+    flex-wrap: wrap;
+  }
+  .instrumentHero .panelArt {
+    width: 85px;
+  }
+  .instrumentDetail {
+    padding: 12px;
+  }
+  .stationBar {
+    padding: 0 14px 10px;
+  }
+}
+@media (max-width: 650px) {
+  .benchGrid {
+    display: flex;
+    height: auto;
+    flex-direction: column;
+  }
+  .rackRail {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    padding: 10px;
+  }
+  .rackList,
+  .rackStats {
+    grid-column: 1/-1;
+  }
+  .rackList {
+    display: flex;
+    gap: 4px;
+  }
+  .rackList button {
+    width: 152px;
+    flex: none;
+  }
+  .rackStats {
+    display: none;
+  }
+  .instrumentDetail {
+    overflow: visible;
+  }
+  .opsList {
+    max-height: 340px;
+    flex: auto;
+  }
+  .slotFields {
+    flex-wrap: wrap;
+  }
+  .slotFields label {
+    min-width: 120px;
+  }
+  .stationTabs button {
+    padding: 7px 9px;
+  }
+}
