@@ -5,7 +5,13 @@ import type { Project } from './storage'
 import { stepTitle } from './labels'
 import { collect, triage, actionIndex, type Study, type Investigation } from './reasoning'
 import './research.css'
-const goals = { diagnosis: '故障定位', plan: '测试规划', design: '设计复核', report: '报告总结' }
+const goals = {
+  diagnosis: '故障定位',
+  plan: '测试规划',
+  design: '设计复核',
+  report: '报告总结',
+  signal: '波形复核',
+}
 type Props = {
   p: Project
   config: ApiConfig

@@ -1,0 +1,29 @@
+.scopeScreen {
+  border-radius: 14px;
+  background: #101923;
+  color: #acc1d0;
+  padding: 10px 14px;
+  font: 12px var(--numbers);
+}
+.scopeScreen svg {
+  width: 100%;
+  height: clamp(150px, 30vh, 320px);
+  display: block;
+  margin-bottom: 6px;
+  cursor: crosshair;
+  background-image:
+    linear-gradient(#a6d1ff1f 1px, transparent 1px), linear-gradient(90deg, #a6d1ff1f 1px, transparent 1px);
+  background-size: 10% 12.5%;
+}
+.waveStats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+  gap: 10px;
+}
+.waveStats div {
+  display: grid;
+  gap: 5px;
+  border-left: 2px solid var(--stroke);
+  padding-left: 12px;
+  font-variant-numeric: tabular-nums;
+}

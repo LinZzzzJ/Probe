@@ -182,6 +182,53 @@ def _sdk_call(payload, blocks, profiles):
     return reading
 
 
+def _trace_request(data):
+    if (not isinstance(data, dict) or set(data) != {"resource","model","channel","confirmed","wave"}
+        or data["model"] not in ("MSO54", "MSO64") or data["confirmed"] is not True or data["wave"] is not True
+        or type(data["channel"]) is not int or not 1 <= data["channel"] <= 4
+        or not isinstance(data["resource"], str) or not 1 <= len(data["resource"]) <= 300 or not data["resource"].isprintable()):
+        raise ValueError("请核对 MSO 型号、通道、地址和传输设置。")
+    return data
+
+
+def waveform(payload):
+    data = _trace_request(payload)
+    if not _BUSY.acquire(blocking=False):
+        raise RuntimeError("已有测量正在进行。")
+    try:
+        return _run(data)
+    finally:
+        _BUSY.release()
+
+
+def _read_trace(payload, blocks, sdk):
+    data = _trace_request(payload)
+    model, channel = data["model"], data["channel"]
+    address = blocks.address(data["resource"])
+    factory = sdk.MSO54 if model == "MSO54" else sdk.MSO64
+    scope = factory(resource_name=address, timeout_s=20.0)
+    try:
+        scope.connect()
+        identity = [s.strip().upper() for s in scope.identify().split(",")]
+        if identity[:2] != ["TEKTRONIX", model]:
+            raise ValueError("设备身份与所选示波器不符。")
+        if not 2 <= scope.get_record_length() <= 250000:
+            raise ValueError("请先在仪器面板将记录长度设在 2 至 250000 点内。")
+        state = scope.get_acquisition_state()
+        trigger = scope.get_trigger_state()
+        scale = float(scope.get_channel_scale(channel))
+        t, v = scope.read_waveform(channel)
+        if len(t) != len(v) or not 2 <= len(t) <= 250000 or not 0 < scale < 1e12:
+            raise ValueError("示波器采样长度或量程异常。")
+        t, v = list(map(float, t)), list(map(float, v))
+        if (not all(math.isfinite(x) for x in t+v)
+                or any(a >= b for a,b in zip(t,t[1:]))):
+            raise ValueError("波形包含无效采样或时间轴。")
+        return dict(t=t, v=v, state=state, trigger=trigger, scale=scale, model=model, channel=channel)
+    finally:
+        scope.disconnect()
+
+
 if __name__ == "__main__":
     # Isolate openEXP's Python dependencies. Use ASCII JSON on both Windows and Linux.
     try:
@@ -190,7 +237,11 @@ if __name__ == "__main__":
         import instrument_control
         from detector_gui import bench_blocks, bench_profiles
 
-        reply = _sdk_call(json.load(sys.stdin.buffer), bench_blocks, bench_profiles)
+        data = json.load(sys.stdin.buffer)
+        if isinstance(data, dict) and data.get("wave") is True:
+            reply = _read_trace(data, bench_blocks, instrument_control)
+        else:
+            reply = _sdk_call(data, bench_blocks, bench_profiles)
     except ImportError:
         reply = {"error": "openEXP SDK 导入失败，请检查源码版本、PyVISA、NumPy 和 pyserial。"}
     except ValueError as exc:

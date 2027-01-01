@@ -1,3 +1,4 @@
+import { summarize } from './signal'
 import type { Project } from './storage'
 import { units, pointName, measures, limits, sources, judge, type Mode, type Step } from './model'
 import { graph, upstream } from './topology'
@@ -170,6 +171,8 @@ export function collect(p: Project, query: string, mode: Mode, value?: number) {
     .join(' ')
   for (const r of passages(p.docs || [], terms, 6))
     add('资料摘录', r.name + ' · 第 ' + r.page + ' 页\n' + r.text)
+  if (p.trace)
+    add('波形统计', summarize(p.trace) + (p.trace.step === current?.id ? '' : ' · 与当前测试项不同'))
   return rows
 }
 export function actionIndex(id: string, record: Investigation, steps: Step[]) {

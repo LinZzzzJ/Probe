@@ -8,6 +8,7 @@ export type Destination =
       kind: 'command'
       panel:
         | 'home'
+        | 'wave'
         | 'research'
         | 'topology'
         | 'library'
@@ -43,6 +44,7 @@ export function buildIndex(board: Board, steps: Step[], pins: Point[]) {
     )
   )
   const actions: Match[] = [
+    item('波形工作台', '原始采样与双游标', { kind: 'command', panel: 'wave' }, 'MSO 示波器 波形 CSV'),
     item('工程分析', '证据与测试顺序', { kind: 'command', panel: 'research' }, 'AI 诊断 分析 测试规划'),
     item('系统拓扑', '电源与模块', { kind: 'command', panel: 'topology' }, '电源树 依赖 模块'),
     item('器件与资料', 'BOM 与手册', { kind: 'command', panel: 'library' }, 'PDF BOM 器件库'),

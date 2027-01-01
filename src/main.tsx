@@ -78,8 +78,10 @@ import { Library } from './Library'
 import { Topology } from './Topology'
 import { Research } from './Research'
 import { routed } from './reasoning'
+import { Wave } from './Wave'
 type Panel =
   | 'home'
+  | 'wave'
   | 'research'
   | 'topology'
   | 'library'
@@ -103,6 +105,7 @@ type Panel =
 const titles: Record<Panel, string> = {
   search: '快速查找',
   home: '工程首页',
+  wave: '波形工作台',
   research: '工程分析',
   topology: '系统拓扑',
   library: '器件与资料',
@@ -583,6 +586,7 @@ function Workbench({
         locked={wait}
       />
     ),
+    wave: () => <Wave p={p} update={store} locked={wait} research={() => open('research')} />,
     home: () => <Hub {...studio} locked={wait} />,
     preferences: () => (
       <Preferences
@@ -627,7 +631,14 @@ function Workbench({
         <Explore board={board} locate={inspect} />
       </>
     ),
-    device: () => <DeviceDialog device={device} apply={applyDevice} showDemo={!!board.demo} />,
+    device: () => (
+      <>
+        <button className="link" onClick={() => open('wave')}>
+          波形工作台 · MSO / CSV →
+        </button>
+        <DeviceDialog device={device} apply={applyDevice} showDemo={!!board.demo} />
+      </>
+    ),
     mechanical: () => (
       <MechanicalDialog
         file={p.file}

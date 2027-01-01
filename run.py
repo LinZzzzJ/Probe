@@ -31,6 +31,9 @@ def dispatch(path, data):
     if path == "/api/ai":
         from server import ai
         return ai.ask(data)
+    if path == "/api/waveform":
+        from server import instruments
+        return instruments.waveform(data)
     if path == "/api/measure":
         from server import instruments
         return instruments.measure(data)
@@ -111,7 +114,7 @@ class Handler(BaseHTTPRequestHandler):
             from server import instruments
             return self.reply(200, instruments.status())
         if path == "/api/health":
-            return self.reply(200, {"product": "Probe", "version":"2.5.0"})
+            return self.reply(200, {"product": "Probe", "version":"2.6.0"})
         if path == "/favicon.ico":
             path = "/probe.ico"
         if path == "/api/example":
