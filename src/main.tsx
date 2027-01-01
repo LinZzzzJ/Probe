@@ -71,7 +71,7 @@ import { save, project, recent, centered, type Project, type Alignment } from '.
 import { loadMechanical } from './mechanical'
 import { dispose } from './renderer'
 import './style.css'
-import { Hub, Preferences, useSizing, readPreference, type StudioProps } from './Studio'
+import { Hub, Preferences, useSizing, readPreference, pref, type StudioProps } from './Studio'
 
 import { Sheet, Photo } from './Sheet'
 import { Library } from './Library'
@@ -134,6 +134,32 @@ const titles: Record<Panel, string> = {
   read: '核对接线',
   point: '测点详情',
   reset: '开始新一轮测试',
+}
+const englishTitles: Record<Panel, string> = {
+  search: 'Search',
+  home: 'Workspace',
+  sequence: 'Sequence',
+  quality: 'Reference & Repairs',
+  wave: 'Waveform',
+  research: 'Engineering Analysis',
+  topology: 'Topology',
+  library: 'Components & Documents',
+  sheet: 'Schematic',
+  photo: 'Board Photo',
+  preferences: 'Settings',
+  projects: 'Projects',
+  device: 'Instruments',
+  settings: 'AI Models',
+  ai: 'Measurement Review',
+  explore: 'Circuit',
+  report: 'Report',
+  mechanical: 'Mechanical',
+  new: 'New Step',
+  edit: 'Edit Step',
+  details: 'Test Criteria',
+  read: 'Confirm Connections',
+  point: 'Test Point',
+  reset: 'New Run',
 }
 const emptyConfig: ApiConfig = { provider: 'openai', baseUrl: '', model: '', apiKey: '' }
 function settings() {
@@ -301,9 +327,12 @@ function Workbench({
     [instrumentId, identify] = useState<string>(),
     [hardware, reading] = useState<number>(),
     [signalTask, waveReview] = useState(false),
+    [backToStudy, fromStudy] = useState(false),
     [planTask, planReview] = useState(false),
+    [suggested, previewOrder] = useState<string[]>(),
     [stations, rememberStation] = useState<DeviceConfig[]>([]),
-    [guided, guide] = useState(false),
+    [guided, guide] = useState(readPreference('guided') === '1'),
+    [en, language] = useState(readPreference('language') === 'en'),
     [recorded, markRecorded] = useState(false),
     [tick, time] = useState(0)
   const sizing = useSizing()
@@ -431,8 +460,10 @@ function Workbench({
     }
   }
   const open = useCallback((x: Panel) => {
+    fromStudy(false)
     waveReview(false)
     planReview(false)
+    previewOrder(undefined)
     fail('')
     setPanel(x)
     toggleLeft(false)
@@ -513,6 +544,8 @@ function Workbench({
     if (!s || value === undefined || found || !valid || !allowed) return
     const entry = makeEntry(s, value, device.mode, measurementName(s, device))
     if (live) entry.instrumentId = instrumentId
+    if (p.conditions)
+      entry.setup = JSON.stringify([p.conditions.revision, p.conditions.serial, p.conditions.setup])
     const entries = [...history, entry]
     const { index, report, returning } = afterReading(
       routing,
@@ -621,6 +654,10 @@ function Workbench({
       <Research
         signalTask={signalTask}
         planTask={planTask}
+        preview={(ids) => {
+          open('sequence')
+          previewOrder(ids)
+        }}
         quick={() => open('ai')}
         p={p}
         config={config}
@@ -628,7 +665,10 @@ function Workbench({
         value={found ? undefined : value}
         go={go}
         update={store}
-        settings={() => open('settings')}
+        settings={() => {
+          fromStudy(true)
+          setPanel('settings')
+        }}
         locked={wait}
       />
     ),
@@ -660,6 +700,7 @@ function Workbench({
     ),
     sequence: () => (
       <Sequence
+        suggested={suggested}
         p={p}
         device={device}
         update={store}
@@ -704,6 +745,11 @@ function Workbench({
     home: () => <Hub {...studio} locked={wait} />,
     preferences: () => (
       <Preferences
+        en={en}
+        setLanguage={(v) => {
+          language(v)
+          pref('language', v ? 'en' : 'zh')
+        }}
         open={open}
         reset={() => {
           sizing.reset()
@@ -946,6 +992,11 @@ function Workbench({
       try {
         localStorage.setItem('probe-api', JSON.stringify({ provider, model, baseUrl }))
       } catch {}
+    if (panel === 'settings' && backToStudy && model && baseUrl) {
+      fromStudy(false)
+      setPanel('research')
+      return
+    }
     if (panel === 'settings' || !model || !baseUrl) {
       close()
       notify('模型设置已更新')
@@ -969,8 +1020,15 @@ function Workbench({
         apply={(t) => {
           const index = step ? current : steps.length
           const copy = [...steps]
-          copy[index] = step && last ? { ...t, id: crypto.randomUUID() } : t
-          store({ ...p, steps: copy, current: index, pending: undefined })
+          copy[index] =
+            step && (last || p.investigations?.length || p.reference) ? { ...t, id: crypto.randomUUID() } : t
+          store({
+            ...p,
+            steps: copy,
+            current: index,
+            sequence: p.sequence?.map((id) => (id === step?.id ? copy[index].id : id)),
+            pending: undefined,
+          })
           clear()
           selectPin(undefined)
           locate(undefined)
@@ -1004,12 +1062,20 @@ function Workbench({
       onClick={() => (live && hardware === undefined ? open('read') : record())}
     >
       {live && hardware === undefined
-        ? '读取仪表'
+        ? en
+          ? 'Read'
+          : '读取仪表'
         : problem
-          ? '记录异常'
+          ? en
+            ? 'Record failure'
+            : '记录异常'
           : (p.pending?.length ? p.pending.length === 1 : complete)
-            ? '记录并完成'
-            : '记录并继续'}
+            ? en
+              ? 'Record & finish'
+              : '记录并完成'
+            : en
+              ? 'Record & next'
+              : '记录并继续'}
       <ArrowRight size={17} />
     </button>
   )
@@ -1060,19 +1126,19 @@ function Workbench({
             }}
           >
             <Activity />
-            调试
+            {en ? 'Debug' : '调试'}
           </button>
           <button title="电路" onClick={() => open('explore')}>
             <Cpu />
-            电路
+            {en ? 'Circuit' : '电路'}
           </button>
           <button title="测试序列" aria-label="测试序列" onClick={() => open('sequence')}>
             <ListChecks />
-            序列
+            {en ? 'Sequence' : '序列'}
           </button>
           <button title="报告" onClick={() => open('report')}>
             <FileText />
-            报告
+            {en ? 'Report' : '报告'}
           </button>
         </nav>
         <div className="extra">
@@ -1088,7 +1154,7 @@ function Workbench({
           </button>
           <button title="仪器设置" aria-label="仪器设置" onClick={() => open('device')}>
             <PlugZap size={17} />
-            <span>仪器</span>
+            <span>{en ? 'Devices' : '仪器'}</span>
           </button>
           <em />
           <button
@@ -1237,7 +1303,7 @@ function Workbench({
                   </button>
                 </section>
                 <section className="probes">
-                  <h3>接线</h3>
+                  <h3>{en ? 'Connections' : '接线'}</h3>
                   {[s.point, s.ground].map((pt, i) => (
                     <button key={i} onClick={() => (pt ? pick(pt) : open('edit'))}>
                       <i className={i ? 'neg' : 'pos'} />
@@ -1326,7 +1392,7 @@ function Workbench({
       <footer className="statusbar">
         <button className="mode" onClick={() => open('device')} title="仪器设置">
           <i className={demo ? 'sim' : live ? 'configured' : ''} />
-          {demo ? '模拟' : live ? 'openEXP · ' + device.model : '手动录入'}
+          {demo ? (en ? 'Demo' : '模拟') : live ? 'openEXP · ' + device.model : en ? 'Manual' : '手动录入'}
           <ChevronDown size={12} />
         </button>
         <em />
@@ -1334,9 +1400,12 @@ function Workbench({
           className="mode"
           title="切换引导或工程师视图"
           aria-pressed={guided}
-          onClick={() => guide(!guided)}
+          onClick={() => {
+            pref('guided', guided ? '' : '1')
+            guide(!guided)
+          }}
         >
-          {guided ? '引导' : '工程师'}
+          {en ? (guided ? 'Guided' : 'Engineer') : guided ? '引导' : '工程师'}
           <ChevronDown size={12} />
         </button>
         <em />
@@ -1347,7 +1416,14 @@ function Workbench({
           </span>
         )}
         <span className={'saveState' + (saveState === '未保存' ? ' error' : '')}>
-          {saveState === '已保存' && <Check size={13} />} {saveState}
+          {saveState === '已保存' && <Check size={13} />}{' '}
+          {en
+            ? saveState === '保存中'
+              ? 'Saving'
+              : saveState === '已保存'
+                ? 'Saved'
+                : 'Unsaved'
+            : saveState}
         </span>
       </footer>
       {toast && (
@@ -1360,7 +1436,7 @@ function Workbench({
           key={panel}
           drawer={panel === 'ai'}
           wide={panel === 'report' || panel === 'explore'}
-          title={titles[panel]}
+          title={(en ? englishTitles : titles)[panel]}
           close={close}
           locked={busy}
         >

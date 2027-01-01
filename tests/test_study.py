@@ -25,6 +25,17 @@ class Review(unittest.TestCase):
         with self.assertRaises(ValueError):
             study.request({**REQUEST, "task":"critique"}, "check")
 
+    def test_followup_does_not_treat_old_opinions_as_measurements(self):
+        _, prompt, keys = study.request({**REQUEST, "task": "followup", "prior": "E100 original hypothesis"}, "check")
+        self.assertEqual(keys, {"E1", "S2"})
+        self.assertIn("E100", json.loads(prompt)["unverifiedPriorOpinion"])
+        with self.assertRaises(ValueError):
+            study.parse(json.dumps({**SAMPLE, "claims":[dict(title="x", why="y", refs=["E100"])]}), keys)
+        with self.assertRaises(ValueError):
+            study.request({**REQUEST,"task":"followup"}, "check")
+        with self.assertRaises(ValueError):
+            study.parse(json.dumps({**SAMPLE,"summary":chr(0xd800)}), keys)
+
     def test_foreign_and_duplicate_references_rejected(self):
         for order in [["S3"],["S2","S2"],["E1"]]:
             with self.assertRaises(ValueError):

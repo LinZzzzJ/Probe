@@ -2,7 +2,8 @@ import { makeEntry, units, type Step, type RecordEntry } from './model'
 import { actionIndex, type Investigation } from './reasoning'
 export function proposed(r: Investigation, steps: Step[]) {
   const indices = r.study.order.map((id) => actionIndex(id, r, steps))
-  if (indices.some((i) => i < 0)) throw Error('原测试步骤已变更，请重新规划。')
+  if (new Set(indices).size !== indices.length || indices.some((i) => i < 0))
+    throw Error('原测试步骤已变更，请重新规划。')
   return indices.map((i) => steps[i].id)
 }
 export function parseBatch(data: string, steps: Step[]) {

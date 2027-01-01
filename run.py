@@ -114,7 +114,7 @@ class Handler(BaseHTTPRequestHandler):
             from server import instruments
             return self.reply(200, instruments.status())
         if path == "/api/health":
-            return self.reply(200, {"product": "Probe", "version":"2.9.0"})
+            return self.reply(200, {"product": "Probe", "version":"3.0.0"})
         if path == "/favicon.ico":
             path = "/probe.ico"
         if path == "/api/example":
@@ -170,6 +170,7 @@ def main():
     parser.add_argument('--port', type=int, default=8739)
     parser.add_argument('--desktop', action='store_true')
     parser.add_argument('--dev', action='store_true', help='Also allow local Vite proxy')
+    parser.add_argument('--managed', action='store_true', help='Exit when the desktop host closes stdin')
     args = parser.parse_args()
     if not args.dev and not (STATIC / "index.html").is_file():
         sys.exit("Missing dist. Run npm ci && npm run build first.")
@@ -189,6 +190,13 @@ def main():
         sys.exit("Port in use. Try --port 8740")
     http.dev = args.dev
     print("Probe  " + url + "  (Ctrl+C to stop)", flush=True)
+    if args.managed:
+        def follow_parent():
+            try:
+                sys.stdin.buffer.read(1)
+            finally:
+                http.shutdown()
+        threading.Thread(target=follow_parent, daemon=True).start()
     if args.desktop:
         threading.Timer(.2, desktop, (url,)).start()
     try:

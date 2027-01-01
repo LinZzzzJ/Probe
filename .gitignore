@@ -13,3 +13,4 @@ releases/
 *.local.*
 *.pem
 *.lnk
+*.probe

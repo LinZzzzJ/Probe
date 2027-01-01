@@ -6,6 +6,7 @@ import { stepTitle } from './labels'
 import { proposed, parseBatch, simulate } from './sequence'
 import { download } from './storage'
 export function Sequence({
+  suggested,
   p,
   device,
   start,
@@ -14,6 +15,7 @@ export function Sequence({
   seed,
   plan,
 }: {
+  suggested?: string[]
   p: Project
   device: DeviceConfig
   start: (q: string[]) => void
@@ -24,8 +26,8 @@ export function Sequence({
 }) {
   const ids = p.steps.map((s) => s.id)
   const clean = (l: string[]) => l.filter((id) => ids.includes(id))
-  const [queue, set] = useState(() => (p.sequence ? clean(p.sequence) : ids)),
-    [message, note] = useState(''),
+  const [queue, set] = useState(() => suggested ?? (p.sequence ? clean(p.sequence) : ids)),
+    [message, note] = useState(suggested ? '请逐项复核模型建议与接线条件' : ''),
     [batch, rows] = useState<RecordEntry[]>([]),
     [tab, select] = useState(0)
   function shift(i: number, j: number) {
@@ -47,7 +49,7 @@ export function Sequence({
   const available = (p.investigations || []).filter((r) => r.study.order.length)
   if (!p.steps.length) return <p>请先添加测试步骤。</p>
   return (
-    <div className="sheetView">
+    <div className="sheetView sequenceView">
       <div className="segment full">
         {['测试序列', '批量判定'].map((s, i) => (
           <button
@@ -64,7 +66,7 @@ export function Sequence({
       </div>
       {tab === 0 ? (
         <>
-          <div className="flowBar">
+          <div className="flowBar seqTools">
             <button className="link" onClick={plan}>
               AI 规划
             </button>

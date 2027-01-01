@@ -7,6 +7,7 @@ GOALS = {
     "plan": "按已确认的拓扑依赖和测试前提，为现有测试项制定排查次序，说明每一步的目的。指出缺少的覆盖与依据。",
     "design": "复核器件、板卡连接和设计文档，查找不一致、未确认的依赖与测试盲区。请注明资料页码对应的证据编号。",
     "report": "总结复测轨迹与未关闭问题，分析基准差异和测量来源，提出可复现的验证建议。",
+    "followup": "逐条检查原假设，用本次新增读数说明支持、反驳或暂不能区分的原因。原意见中的编号不属于本次证据，只引用本次编号。请说明样本量、测量来源、系统偏差和工况限制。不要把均值标准误当作总不确定度。",
     "critique": "独立审查前次模型的推测，寻找反例、证据不足和替代解释。前次推测不能作为测量证据。",
     "signal": "审查采样区间、波形统计与上下限。指出是否缺少采样率、量程、探头或触发等信息。"
 }
@@ -36,7 +37,7 @@ def request(payload, question):
             raise ValueError("单条依据上限为 1000 字。")
         selected[key] = body
     message = {"question": question, "evidence": selected}
-    if task == "critique":
+    if task in ("critique", "followup"):
         prior = payload.get("prior")
         if not isinstance(prior, str) or not 1 <= len(prior) <= 6000:
             raise ValueError("复核需要原模型意见。")
@@ -53,6 +54,7 @@ def parse(answer, keys):
         s = d[key]
         if not isinstance(s, str) or not s.strip() or len(s) > 2400:
             raise ValueError
+        s.encode("utf-8")
         return s.strip()
 
     def arr(seq, cap):

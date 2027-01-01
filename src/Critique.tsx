@@ -31,7 +31,7 @@ export function Critique({
         task: 'critique',
         question: result.question,
         prior,
-        evidence: result.evidence.map(({ id, text }) => ({ id, text })),
+        evidence: result.evidence.map(({ id, text, group }) => ({ id, text: group + ' · ' + text })),
       })
       save({ ...result, review: { study, model: caption(reviewer), when: new Date().toISOString() } })
     } catch (e) {
@@ -98,7 +98,7 @@ export function Critique({
             <p>{result.question}</p>
             {result.evidence.map((x) => (
               <p key={x.id}>
-                {x.id}　{x.text}
+                {x.id}　{x.group} · {x.text}
               </p>
             ))}
             <p>{prior}</p>

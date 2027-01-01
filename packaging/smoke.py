@@ -1,6 +1,7 @@
 """Run with an extracted Windows package's runtime/python.exe -I -B."""
 
 import base64
+import hashlib
 from http.client import HTTPConnection
 import json
 from pathlib import Path
@@ -22,6 +23,14 @@ def smoke():
     assert sys.flags.isolated and sys.maxsize > 2**32
     assert not (root / ".openexp.local.json").exists(), "Use a fresh extract, without local configuration."
 
+    if (root / "Probe.exe").exists():
+        assert (root / "Install.exe").read_bytes()[:2] == b"MZ"
+        assert (root / "WebView2Loader.dll").is_file()
+        rows = (root / "package-files.txt").read_text().splitlines()
+        for row in rows:
+            digest, name = row.split("  ")
+            assert hashlib.sha256((root / name).read_bytes()).hexdigest() == digest
+        print("Verified desktop payload", len(rows), "files")
     with run.ProbeServer(("127.0.0.1", 0), run.Handler) as server:
         server.dev = False
         thread = Thread(target=server.serve_forever, daemon=True)

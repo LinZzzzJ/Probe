@@ -10,10 +10,11 @@ import {
   Plus,
   Home,
 } from 'lucide-react'
-import { recent, type Project } from './storage'
+import { recent, recovery, checkpoint, type Project } from './storage'
 import { setAppearance, preference, type Appearance } from './appearance'
 import type { Board } from './model'
 import './studio.css'
+declare const __APP_VERSION__: string
 export type StudioPanel =
   'home' | 'preferences' | 'projects' | 'device' | 'settings' | 'explore' | 'report' | 'ai' | 'reset'
 export type StudioProps = {
@@ -85,6 +86,49 @@ export function Hub({
     [busy, wait] = useState(false),
     [error, fail] = useState(''),
     [q, query] = useState('')
+  const [backup, showBackup] = useState(false),
+    [previous, restore] = useState<Project>()
+  useEffect(() => {
+    recovery(p.id)
+      .then(restore)
+      .catch(() => fail('恢复点不可用'))
+  }, [p.id])
+  async function transfer(action: 'save' | 'export' | 'copy' | 'import', file?: File) {
+    wait(true)
+    locked(true)
+    fail('')
+    try {
+      if (action === 'save') {
+        await checkpoint(p)
+        restore(await recovery(p.id))
+      }
+      if (action === 'copy' && previous)
+        await load({
+          ...previous,
+          id: crypto.randomUUID(),
+          board: { ...previous.board, name: previous.board.name + ' · 恢复' },
+          pending: undefined,
+        })
+      if (action === 'export') {
+        const { pack } = await import('./archive')
+        const url = URL.createObjectURL(await pack(p)),
+          a = document.createElement('a')
+        a.href = url
+        a.download = 'Probe-' + new Date().toISOString().slice(0, 10) + '.probe'
+        a.click()
+        setTimeout(() => URL.revokeObjectURL(url), 15000)
+      }
+      if (action === 'import' && file) {
+        const { unpack } = await import('./archive')
+        await load(await unpack(file))
+      }
+    } catch (e) {
+      fail((e as Error).message)
+    } finally {
+      wait(false)
+      locked(false)
+    }
+  }
   useEffect(() => {
     recent()
       .then((rows) => set([p, ...rows.filter((x) => x.id !== p.id)]))
@@ -136,11 +180,48 @@ export function Hub({
           <Files />
           管理工程
         </button>
+        <button disabled={busy} onClick={() => showBackup(!backup)} aria-expanded={backup}>
+          <RotateCcw />
+          备份与恢复
+        </button>
         <button disabled={busy} onClick={() => open('preferences')}>
           <Settings2 />
           设置
         </button>
       </div>
+      {backup && (
+        <div className="archiveTools">
+          <small>备份含工程、资料和测量记录，未加密。只导入可信来源，恢复为新工程。</small>
+          <div className="studioRow">
+            <button disabled={busy} onClick={() => transfer('export')}>
+              导出 .probe
+            </button>
+            <label>
+              导入备份
+              <input
+                type="file"
+                accept=".probe"
+                disabled={busy}
+                onChange={(e) => {
+                  const f = e.target.files?.[0]
+                  if (f) void transfer('import', f)
+                  e.target.value = ''
+                }}
+              />
+            </label>
+          </div>
+          <div className="studioRow">
+            <button disabled={busy} onClick={() => transfer('save')}>
+              {previous ? '更新本机恢复点' : '创建本机恢复点'}
+            </button>
+            {previous && (
+              <button disabled={busy} onClick={() => transfer('copy')}>
+                恢复副本 · {new Date(previous.updated).toLocaleString()}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
       <div className="between">
         <h3>最近使用</h3>
         <input
@@ -169,12 +250,31 @@ export function Hub({
     </section>
   )
 }
-export function Preferences({ open, reset }: { open: StudioProps['open']; reset: () => void }) {
+export function Preferences({
+  open,
+  reset,
+  en,
+  setLanguage,
+}: {
+  open: StudioProps['open']
+  reset: () => void
+  en: boolean
+  setLanguage: (v: boolean) => void
+}) {
   const [appearance, theme] = useState(preference),
     [startup, start] = useState(readPreference('start') === 'home')
   return (
     <>
-      <h3>外观</h3>
+      <h3>{en ? 'Navigation language' : '导航与主操作语言'}</h3>
+      <div className="segment full">
+        <button className={!en ? 'chosen' : ''} onClick={() => setLanguage(false)}>
+          简体中文
+        </button>
+        <button className={en ? 'chosen' : ''} onClick={() => setLanguage(true)}>
+          English
+        </button>
+      </div>
+      <h3>{en ? 'Appearance' : '外观'}</h3>
       <div className="segment full">
         {(['auto', 'light', 'dark'] as Appearance[]).map((key, i) => (
           <button
@@ -185,7 +285,7 @@ export function Preferences({ open, reset }: { open: StudioProps['open']; reset:
               setAppearance(key)
             }}
           >
-            {['跟随系统', '浅色', '深色'][i]}
+            {(en ? ['System', 'Light', 'Dark'] : ['跟随系统', '浅色', '深色'])[i]}
           </button>
         ))}
       </div>
@@ -198,7 +298,7 @@ export function Preferences({ open, reset }: { open: StudioProps['open']; reset:
             pref('start', e.target.checked ? 'home' : '')
           }}
         />
-        启动时显示工程首页
+        {en ? 'Show workspace on launch' : '启动时显示工程首页'}
       </label>
       <div className="rows">
         {(
@@ -210,14 +310,27 @@ export function Preferences({ open, reset }: { open: StudioProps['open']; reset:
         ).map(([name, title, Icon]) => (
           <button key={name} className="row" onClick={() => open(name)}>
             <Icon size={17} />
-            <span className="grow">{title}</span>
+            <span className="grow">
+              {en ? { home: 'Workspace', device: 'Instruments', settings: 'AI models' }[name] : title}
+            </span>
             <ChevronRight size={15} />
           </button>
         ))}
         <button className="row" onClick={reset}>
           <RotateCcw size={17} />
-          恢复默认布局
+          {en ? 'Reset layout' : '恢复默认布局'}
         </button>
+      </div>
+      <div className="between">
+        <b>Probe · {__APP_VERSION__}</b>
+        <a
+          href="https://github.com/LinZzzzJ/Probe/releases/latest"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="link"
+        >
+          查看发布版本 ↗
+        </a>
       </div>
       <small>Ctrl K　快速查找　　F　专注模式　　Esc　返回</small>
     </>

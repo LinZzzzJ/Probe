@@ -18,3 +18,24 @@ test('bulk import checks every index, unit and numeric value before returning a 
   for (const row of ['99,0,V', '4,0,Hz', '3,NaN,V', '2,,V', '1,2,V', '2,0x10,V'])
     assert.throws(() => parseBatch(csv + row, steps))
 })
+import { proposed } from '../src/sequence'
+import type { Investigation } from '../src/reasoning'
+test('saved AI sequence must reference provided evidence and unmodified steps', () => {
+  const rec: Investigation = {
+    steps: q,
+    model: 'local',
+    question: 'test',
+    when: 'now',
+    study: { order: ['S3', 'S1'], summary: '', claims: [], missing: [] },
+    evidence: ['S1', 'S3'].map((id) => ({ id, text: id, group: '测试项' })),
+  }
+  assert.deepEqual(proposed(rec, steps), [q[2], q[0]])
+  for (const order of [['S1', 'S1'], ['S2'], ['S03'], ['E1']])
+    assert.throws(() => proposed({ ...rec, study: { ...rec.study, order } }, steps))
+  assert.throws(() =>
+    proposed(
+      rec,
+      steps.map((s, i) => (i === 2 ? { ...s, id: 'edited' } : s))
+    )
+  )
+})

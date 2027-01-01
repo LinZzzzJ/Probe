@@ -40,8 +40,20 @@ async function transact<T>(
   })
 }
 export const recent = async () =>
-  (await transact<Project[]>('readonly', (s) => s.getAll())).sort((a, b) => b.updated - a.updated)
-export const discard = (id: string) => transact('readwrite', (s) => s.delete(id))
+  (await transact<Project[]>('readonly', (s) => s.getAll()))
+    .filter((p) => !p.id.startsWith('restore:'))
+    .sort((a, b) => b.updated - a.updated)
+export const discard = (id: string) =>
+  transact('readwrite', (s) => {
+    s.delete('restore:' + id)
+    return s.delete(id)
+  })
+export const checkpoint = (p: Project) =>
+  transact('readwrite', (s) =>
+    s.put({ ...p, id: 'restore:' + p.id, pending: undefined, updated: Date.now() })
+  )
+export const recovery = (id: string) =>
+  transact<Project | undefined>('readonly', (s) => s.get('restore:' + id))
 export const save = (p: Project) => transact('readwrite', (s) => s.put({ ...p, updated: Date.now() }))
 export const mechanical = (file: File) => /\.(stl|step|stp)$/i.test(file.name)
 export async function parse(files: File[]): Promise<Project> {

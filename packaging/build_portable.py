@@ -23,9 +23,47 @@ OLEFILE = (
 PDF = ("https://files.pythonhosted.org/packages/22/9e/d1dfa9f3fe72390050fff365c34137aab93f9d46771046fdd33ba0281ada/pypdf-7.4.2-py3-none-any.whl",
        "50c057d2928b337757944aff50d9da4f72666381f9f94f3684f490f1380bd3f7")
 
+WEBVIEW = (
+    "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.2903.40/microsoft.web.webview2.1.0.2903.40.nupkg",
+    "ef128016dd1e51c59178c827ed5b8aa3322c57afa8675d930f8109505542ad74",
+)
+
+
+def webview(offline):
+    with dependency(*WEBVIEW, offline) as sdk:
+        files = {name.split("/")[-1]: sdk.read(name) for name in (
+            "lib/net462/Microsoft.Web.WebView2.Core.dll",
+            "lib/net462/Microsoft.Web.WebView2.WinForms.dll",
+            "runtimes/win-x64/native/WebView2Loader.dll",
+        )}
+        for name in ("LICENSE.txt", "NOTICE.txt"):
+            files["licenses/WebView2-" + name] = sdk.read(name)
+    return files
+
+
+def native_inputs():
+    return ("packaging/Desktop.cs", "packaging/Installer.cs", "public/probe.ico", "package.json")
+
+
+def desktop(files, version, offline):
+    files.update(webview(offline))
+    for name in native_inputs():
+        if read(name) != (CACHE / "native" / Path(name).name).read_bytes():
+            raise SystemExit("Recompile native components before packaging.")
+    for name in ("Probe.exe", "Install.exe"):
+        data = read(".tools/pack/native/" + name)
+        if not data.startswith(b"MZ"):
+            raise SystemExit("Invalid executable " + name)
+        files[name] = data
+    files["version.txt"] = version.encode("ascii")
+    manifest = "".join(hashlib.sha256(data).hexdigest() + "  " + name + "\n"
+                       for name, data in sorted(files.items()))
+    files["package-files.txt"] = manifest.encode("utf-8")
+
+
 # No directory copy, tracked-tree export or recursive glob. New files need review.
 APP = (
-    "run.py",
+    "run.py", "CHANGELOG.md",
     "server/study.py", "server/library.py", "server/__init__.py", "server/ai.py", "server/instruments.py", "server/eda.py",
     "server/altium.py", "server/eda_kicad.py", "server/eda_easyeda.py", "server/eda_model.py",
     "examples/AltiumPulse.PcbDoc", "examples/AltiumPulse.SchDoc", "examples/AltiumPulse.xml",
@@ -36,6 +74,7 @@ APP = (
     "public/probe.ico", "CreateShortcut.cmd",
 )
 LICENSES = {
+    "zod": "zod/LICENSE",
     "react": "react/LICENSE",
     "react-dom": "react-dom/LICENSE",
     "scheduler": "scheduler/LICENSE",
@@ -48,7 +87,7 @@ SENSITIVE = re.compile(
     rb"(?i)(?:[a-z]:[\\/]+users[\\/]|/home/[a-z0-9_.-]+/|/mnt/[a-z]/|\\\\wsl\.localhost"
     rb"|-----BEGIN [A-Z ]*PRIVATE KEY|(?:sk-|ghp_|github_pat_)[a-z0-9_-]{24,})"
 )
-ASSET = re.compile(r"(?:index|main|occt\.worker|occt-import-js|mechanical|three|artwork|vendor|Board)"
+ASSET = re.compile(r"(?:index|main|archive|occt\.worker|occt-import-js|mechanical|three|artwork|vendor|Board)"
                    r"-[a-zA-Z0-9_-]{8,}\.(?:js|css|wasm)")
 
 
@@ -139,8 +178,19 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--offline", action="store_true", help="Use cached archives only.")
     parser.add_argument("--runtime-only", action="store_true", help="Prepare a local smoke-test runtime.")
+    parser.add_argument("--desktop", action="store_true", help="Include compiled WinForms hosts.")
+    parser.add_argument("--prepare-desktop", action="store_true", help="Stage sources and SDK for csc.")
     args = parser.parse_args()
     CACHE.mkdir(parents=True, exist_ok=True)
+    if args.prepare_desktop:
+        folder = CACHE / "native"
+        folder.mkdir(exist_ok=True)
+        for name, data in webview(args.offline).items():
+            if name.endswith(".dll"):
+                (folder / name).write_bytes(data)
+        for name in native_inputs():
+            (folder / Path(name).name).write_bytes(read(name))
+        return
     files = runtime(args.offline)
     if args.runtime_only:
         for name, data in files.items():
@@ -153,6 +203,8 @@ def main():
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?", version):
         raise SystemExit("Invalid package version.")
     files.update(application())
+    if args.desktop:
+        desktop(files, version, args.offline)
     output = CACHE / f"Probe-{version}-windows-x64.zip"
     data = archive({"Probe/" + name: content for name, content in files.items()})
     digest = hashlib.sha256(data).hexdigest()

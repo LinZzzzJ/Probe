@@ -1,5 +1,13 @@
 Probe · Windows x64
 
+独立窗口可用 Probe.exe，需安装 WebView2。退出窗口时自动停止服务。
+Install.exe 可选装到当前用户目录，不会创建桌面快捷方式。
+程序未签名，请核对发布包的 SHA-256。
+
+从旧版升级请先按下列步骤打开浏览器入口。在工程首页的「备份与恢复」导出 .probe。
+在 Probe.exe 中导入同一备份，即可迁移到独立窗口。两个入口使用不同的本机存储。
+文件包含资料、附件和测试记录，未加密。请只导入可信备份。
+
 1. 完整解压 ZIP 到本地文件夹。双击 Probe.cmd，保留命令行窗口。
 2. 工作台优先使用 Edge 或 Chrome 独立窗口。页面没打开时，请在浏览器访问 http://127.0.0.1:8739/ 。
 3. 体验示例时无需额外安装 Python、Node.js、openEXP 或配置 AI。演示值不代表实际测量结果。
@@ -12,7 +20,7 @@ Probe · Windows x64
 顶部「外观」可选跟随系统、浅色或深色。画布「图层」可加载机械结构。
 
 若默认端口被其他程序占用，请在此文件夹打开 PowerShell，运行
-.\runtime\python.exe -I -B .\run.py --desktop --port 8740
+.\runtime\python.exe -I -B .\run.py --desktop --port 8741
 
 examples 文件夹包含 Pulse.zip 工程、AltiumPulse 示例和 Lid.stl 结构件。
 请阅读 docs 文件夹内的导入、结构、AI 和 openEXP 说明。

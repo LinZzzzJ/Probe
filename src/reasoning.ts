@@ -1,3 +1,4 @@
+import { repeatability } from './retest'
 import { comparisonText } from './reference'
 import { summarize } from './signal'
 import type { Project } from './storage'
@@ -14,6 +15,8 @@ export type Study = {
   missing: string[]
 }
 export type Investigation = {
+  recordCount?: number
+  prior?: string
   review?: { study: Study; model: string; when: string }
   question: string
   model: string
@@ -100,7 +103,7 @@ export function collect(p: Project, query: string, mode: Mode, value?: number) {
       ].join(' · ')
     )
   const order = triage(p, mode).sort((a, b) => Number(b.index === p.current) - Number(a.index === p.current))
-  for (const { s, index, row } of order.slice(0, 40))
+  for (const { s, index } of order.slice(0, 40))
     add(
       '测试项',
       [
@@ -112,12 +115,13 @@ export function collect(p: Project, query: string, mode: Mode, value?: number) {
         s.note,
         s.basis,
         s.next && '回查 ' + s.next,
-        row && '最近 ' + row.value + ' ' + units(s) + ' ' + row.verdict + ' ' + sources[row.mode],
       ]
         .filter(Boolean)
         .join(' · '),
       'S' + (index + 1)
     )
+  const stats = repeatability(p, mode)
+  if (stats) add('重复测量', stats.text)
   const g = graph(p.board, p.bom, p.links)
   for (const l of g.links.slice(0, 10)) add('连接', '已确认 ' + l.from + ' → ' + l.ref + ' → ' + l.to)
   for (const l of g.candidate.slice(0, 4)) add('连接', '方向待验证 ' + l.from + ' → ' + l.ref + ' → ' + l.to)
@@ -185,5 +189,10 @@ export function collect(p: Project, query: string, mode: Mode, value?: number) {
 }
 export function actionIndex(id: string, record: Investigation, steps: Step[]) {
   const i = Number(id.slice(1)) - 1
-  return id.startsWith('S') && record.steps[i] === steps[i]?.id && steps[i] ? i : -1
+  return /^S[1-9]\d*$/.test(id) &&
+    record.evidence.some((r) => r.id === id) &&
+    record.steps[i] === steps[i]?.id &&
+    steps[i]
+    ? i
+    : -1
 }
