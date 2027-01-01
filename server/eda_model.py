@@ -82,6 +82,7 @@ class Board:
     components: list = field(default_factory=list)
     tracks: list = field(default_factory=list)
     edge: list = field(default_factory=list)
+    wires: list = field(default_factory=list)
     refs: list = field(default_factory=list)
     nets: set = field(default_factory=set)
     warnings: list = field(default_factory=list)
@@ -182,4 +183,4 @@ class Board:
         return dict(name=self.name, format=self.format, width=round(x2-x1, 6),
                     height=round(y2-y1, 6), components=self.components, tracks=self.tracks,
                     nets=sorted(_label(n) for n in self.nets), warnings=list(dict.fromkeys(self.warnings)),
-                    schematic=dict(refs=self.refs, matched=matched))
+                    schematic=dict(refs=self.refs, matched=matched, wires=self.wires))

@@ -8,6 +8,8 @@ export type Destination =
       kind: 'command'
       panel:
         | 'home'
+        | 'sheet'
+        | 'photo'
         | 'preferences'
         | 'projects'
         | 'report'
@@ -38,6 +40,8 @@ export function buildIndex(board: Board, steps: Step[], pins: Point[]) {
     )
   )
   const actions: Match[] = [
+    item('原理图', '图页与 PCB 联动', { kind: 'command', panel: 'sheet' }, 'schematic'),
+    item('实物对齐', '照片与测点', { kind: 'command', panel: 'photo' }, '照片'),
     item('工程首页', '最近使用', { kind: 'command', panel: 'home' }, 'home'),
     item('设置', '外观与布局', { kind: 'command', panel: 'preferences' }, 'settings'),
     item('导入工程', '切换工程', { kind: 'command', panel: 'projects' }, 'open', 'import'),

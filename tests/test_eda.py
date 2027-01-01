@@ -73,6 +73,12 @@ class EdaTests(unittest.TestCase):
             ("A1", "top", "3V3", 8, 6), ("B1", "bottom", "5V", 8, 6), ("P", "top", "GND", 12, 6),
         ])
 
+    def test_sheet_geometry_for_cross_probing(self):
+        doc = b'(kicad_sch (symbol (at 12 7 0) (property "Reference" "U1")) (wire (pts (xy 1 2)(xy 2 3))))'
+        sheet = parse_files({"a.kicad_sch": doc})["schematic"]
+        self.assertEqual(sheet["refs"][0]["at"], [12, 7])
+        self.assertEqual(sheet["wires"][0]["b"], [2, 3])
+
     def test_schematic_alone_preserves_reference_data(self):
         sch = b'(kicad_sch (lib_symbols (symbol "Fake")) (symbol (property "Reference" "U1")))'
         b = parse_files({"main.kicad_sch": sch})

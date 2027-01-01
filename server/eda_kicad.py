@@ -137,7 +137,17 @@ def read(board, filename, text):
         for symbol in _children(root, "symbol"):
             if _field(symbol, "on_board") == "no":
                 continue
+            n = len(board.refs)
             board.symbol(_prop(symbol, "Reference"), _prop(symbol, "Value"), filename)
+            at = _child(symbol, "at")
+            if len(board.refs) > n and len(at) >= 3:
+                board.refs[-1]["at"] = list(_point(at))
+        for wire in _children(root, "wire"):
+            pts = [_point(xy) for xy in _children(_child(wire, "pts"), "xy")]
+            for a, b in zip(pts, pts[1:]):
+                if len(board.wires) >= 30000:
+                    raise ValueError("原理图线段超过 30000，请按图页导入")
+                board.wires.append(dict(sheet=filename, a=list(a), b=list(b)))
     elif root[0] == "kicad_pcb" and filename.lower().endswith(".kicad_pcb"):
         _board(board, root)
     else:

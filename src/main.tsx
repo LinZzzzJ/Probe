@@ -73,8 +73,11 @@ import { dispose } from './renderer'
 import './style.css'
 import { Hub, Preferences, useSizing, readPreference, type StudioProps } from './Studio'
 
+import { Sheet, Photo } from './Sheet'
 type Panel =
   | 'home'
+  | 'sheet'
+  | 'photo'
   | 'preferences'
   | 'search'
   | 'projects'
@@ -93,6 +96,8 @@ type Panel =
 const titles: Record<Panel, string> = {
   search: '快速查找',
   home: '工程首页',
+  sheet: '原理图',
+  photo: '实物对齐',
   preferences: '设置',
   projects: '工程管理',
   device: '仪器设置',
@@ -545,6 +550,8 @@ function Workbench({
   }
   const studio: StudioProps = { p, open, close, load: useProject, update: store }
   const content: Partial<Record<Panel, () => ReactNode>> = {
+    sheet: () => <Sheet board={board} pt={found ?? s?.point} locate={inspect} />,
+    photo: () => <Photo p={p} update={store} pt={found ?? s?.point} />,
     home: () => <Hub {...studio} locked={wait} />,
     preferences: () => (
       <Preferences
@@ -578,7 +585,15 @@ function Workbench({
         reset={() => useProject(project(demoSession(), 'demo'))}
       />
     ),
-    explore: () => <Explore board={board} locate={inspect} />,
+    explore: () => (
+      <>
+        <div className="pills">
+          <button onClick={() => open('sheet')}>原理图</button>
+          <button onClick={() => open('photo')}>实物对齐</button>
+        </div>
+        <Explore board={board} locate={inspect} />
+      </>
+    ),
     device: () => <DeviceDialog device={device} apply={applyDevice} showDemo={!!board.demo} />,
     mechanical: () => (
       <MechanicalDialog

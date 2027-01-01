@@ -1,7 +1,14 @@
 import { api, suggest, type Session, type Board, type Mode } from './model'
 export type Alignment = { x: number; y: number; z: number; angle: number }
 export const centered = { x: 0, y: 0, z: 0, angle: 0 }
-export type Project = Session & { id: string; updated: number; file?: File; offset?: Alignment; mode: Mode }
+export type Project = Session & {
+  photo?: { file: File; corners: { x: number; y: number }[] }
+  id: string
+  updated: number
+  file?: File
+  offset?: Alignment
+  mode: Mode
+}
 export function project(session: Session, mode: Mode, file?: File): Project {
   return { ...session, mode, id: crypto.randomUUID(), updated: Date.now(), file }
 }

@@ -20,7 +20,11 @@ export type Board = {
   components: Component[]
   nets: string[]
   warnings: string[]
-  schematic: { refs: { ref: string; value: string; sheet: string }[]; matched: number }
+  schematic: {
+    wires?: { sheet: string; a: number[]; b: number[] }[]
+    refs: { ref: string; value: string; sheet: string; at?: number[] }[]
+    matched: number
+  }
   tracks: { x1: number; y1: number; x2: number; y2: number; side: Side; width: number; net: string }[]
   demo?: boolean
 }
