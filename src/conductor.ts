@@ -17,6 +17,19 @@ const target: [RegExp, RegExp][] = [
 ]
 export function permitted(o: Op) {
   if (o.mode === 'query') return !o.key.startsWith('set_')
+  if (
+    o.mode === 'choice' &&
+    o.key.startsWith('measure_') &&
+    o.label.startsWith('读取已有测量') &&
+    o.choices?.length &&
+    o.choices.every((x) => /^[1-8]$/.test(x))
+  )
+    return true
+  if (
+    o.mode === 'native' &&
+    /^(bdm64et|det)\.read_(mts_temperatures|adc_voltages|ina219|sgm90508_adc|firmware_versions)$/.test(o.key)
+  )
+    return true
   return (
     o.mode === 'native' &&
     !o.sensitive &&
@@ -68,6 +81,7 @@ export function offers(
           ' · ' +
           o.label +
           (o.unit ? ' (' + o.unit + ')' : '') +
+          (o.mode === 'choice' ? ' · 需用户选择已有测量编号' : '') +
           (o.sensitive ? ' · 需要额外复核' : '')
         return { op: o, slot: s.id, text, params }
       })
@@ -78,13 +92,30 @@ export function offers(
       if (group[j] && items.length < 60) items.push({ ...group[j], id: 'S' + (items.length + 1) })
   return items
 }
-export function facts(plan: Rack, drivers: Driver[], step?: Step, run?: RunData) {
+export function stamp(step: Step) {
+  return JSON.stringify([step.quantity, step.point, step.ground, step.range])
+}
+export function sameMeasurement(o: Op, d: Driver, step: Step) {
+  if (o.unit !== measures[step.quantity].unit || !['示波器', '数字万用表'].includes(d.kind)) return false
+  return (
+    o.key ===
+    (
+      {
+        dc_voltage: 'measure_voltage',
+        resistance: 'measure_resistance',
+        peak_to_peak: 'measure_vpp',
+        frequency: 'measure_frequency',
+      } as const
+    )[step.quantity]
+  )
+}
+export function facts(plan: Rack, drivers: Driver[], step?: Step, run?: RunData, project?: string) {
   const records: Fact[] = []
   if (step)
     records.push({
       id: 'E200',
       text: (
-        '当前板卡步骤（未绑定仪器） · ' +
+        '当前板卡步骤（只参考明确关联） · ' +
         step.title +
         ' · ' +
         pointName(step.point) +
@@ -105,8 +136,15 @@ export function facts(plan: Rack, drivers: Driver[], step?: Step, run?: RunData)
       typeof t?.value === 'number' && Number.isFinite(t.value)
         ? t.value + ' ' + (r?.unit || '')
         : t
-          ? '无单一数值'
+          ? typeof t.label === 'string' &&
+            /^(ON|OFF|CC|CV|DCV|ACV|RUN|STOP|AUTO|TRUE|FALSE|DC|AC|RMS|NORMAL)$/i.test(t.label)
+            ? '状态 ' + t.label
+            : '无单一数值'
           : '无完成记录'
+    const link =
+      step && s.target?.project === project && s.target?.step === step.id && s.target.point === stamp(step)
+        ? ' · 用户关联当前测点'
+        : ''
     const gate = s.gate ? ' · 操作者区间 ' + s.gate.join(' ~ ') : ''
     const text =
       origin +
@@ -121,6 +159,7 @@ export function facts(plan: Rack, drivers: Driver[], step?: Step, run?: RunData)
       (r?.label || op?.label || '未知操作') +
       (run ? ' · ' + value : '') +
       gate +
+      link +
       (t?.status === 'limit' ? ' · 条件未满足，后续已停止' : '')
     return { id: 'E' + (i + 1), text, done: !!t }
   })

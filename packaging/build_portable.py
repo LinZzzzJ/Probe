@@ -64,7 +64,7 @@ def desktop(files, version, offline):
 # No directory copy, tracked-tree export or recursive glob. New files need review.
 APP = (
     "run.py", "CHANGELOG.md",
-    "server/bench_plan.py", "server/bench_run.py", "server/bench.py", "server/bench_sdk.py", "server/updates.py", "server/study.py", "server/library.py", "server/__init__.py", "server/ai.py", "server/instruments.py", "server/eda.py",
+    "server/bench_files.py", "server/bench_plan.py", "server/bench_run.py", "server/bench.py", "server/bench_sdk.py", "server/updates.py", "server/study.py", "server/library.py", "server/__init__.py", "server/ai.py", "server/instruments.py", "server/eda.py",
     "server/altium.py", "server/eda_kicad.py", "server/eda_easyeda.py", "server/eda_model.py",
     "examples/AltiumPulse.PcbDoc", "examples/AltiumPulse.SchDoc", "examples/AltiumPulse.xml",
     "examples/Lid.stl", "examples/Pulse.kicad_pcb", "examples/Pulse.kicad_sch",
@@ -87,7 +87,7 @@ SENSITIVE = re.compile(
     rb"(?i)(?:[a-z]:[\\/]+users[\\/]|/home/[a-z0-9_.-]+/|/mnt/[a-z]/|\\\\wsl\.localhost"
     rb"|-----BEGIN [A-Z ]*PRIVATE KEY|(?:sk-|ghp_|github_pat_)[a-z0-9_-]{24,})"
 )
-ASSET = re.compile(r"(?:index|main|archive|occt\.worker|occt-import-js|mechanical|three|artwork|vendor|Board)"
+ASSET = re.compile(r"(?:benchFiles|schemas)-[a-zA-Z0-9_-]{8,}\.js|(?:index|main|archive|occt\.worker|occt-import-js|mechanical|three|artwork|vendor|Board)"
                    r"-[a-zA-Z0-9_-]{8,}\.(?:js|css|wasm)")
 
 

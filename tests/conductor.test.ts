@@ -85,3 +85,32 @@ test('evidence remains bounded, preserves stop reason, requires completed refere
   result.claims[0].refs = ['E109']
   assert.equal(verifyStudy(result, options, run)[0].id, 'S1')
 })
+
+import { portable, parsePlan } from '../src/benchFiles'
+import { sameMeasurement } from '../src/conductor'
+import type { Step } from '../src/model'
+test('portable plans carry thresholds but no addresses, aliases, or board assignment', () => {
+  const steps = materialize(options.slice(0, 1))
+  steps[0].gate = [0, 1]
+  steps[0].target = {
+    project: 'PRIVATE',
+    step: 'PRIVATE',
+    ref: 'PRIVATE',
+    reference: 'P',
+    quantity: 'frequency',
+    point: 'PRIVATE',
+  }
+  const data = portable({ ...plan, steps })
+  assert.doesNotMatch(JSON.stringify(data), /PRIVATE/)
+  assert.deepEqual(parsePlan(data, drivers).steps[0].gate, [0, 1])
+  assert.equal(parsePlan(data, drivers).slots[0].address, '')
+  assert.throws(() => parsePlan({ ...data, steps: [{ ...steps[0], op: 'unknown' }] }, drivers))
+  assert.throws(() => parsePlan({ ...data, steps: [steps[0], steps[0]] }, drivers))
+})
+test('linking a board point requires matching physical quantity, unit and instrument kind', () => {
+  const step = { quantity: 'peak_to_peak' } as Step
+  assert.ok(sameMeasurement(op, drivers[0], step))
+  assert.ok(!sameMeasurement({ ...op, key: 'measure_mean' }, drivers[0], step))
+  assert.ok(!sameMeasurement({ ...op, unit: 'mV' }, drivers[0], step))
+  assert.ok(!sameMeasurement(op, { ...drivers[0], kind: '直流电源' }, step))
+})

@@ -21,11 +21,27 @@ export type Driver = {
   ops: Op[]
 }
 export type Catalog = {
+  dependencies?: { visa: string; serial: boolean; gui: boolean; capture: boolean }
   devices: Driver[]
   counts: { visa: number; actions: number; blocks: number; dedicated: number }
 }
 export type Slot = { id: string; name: string; model: string; address: string }
-export type BenchStep = { id: string; slot: string; op: string; params: Values; gate?: (number | null)[] }
+export type Assignment = {
+  project: string
+  step: string
+  ref: string
+  reference: string
+  quantity: string
+  point: string
+}
+export type BenchStep = {
+  target?: Assignment
+  id: string
+  slot: string
+  op: string
+  params: Values
+  gate?: (number | null)[]
+}
 export type Rack = { slots: Slot[]; steps: BenchStep[] }
 export const rackKey = 'probe-stations-05'
 export function rack(): Rack {

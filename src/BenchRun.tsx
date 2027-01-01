@@ -20,10 +20,12 @@ import {
   moveStep,
   resultLabel,
   type Preview,
+  type Latest,
   type Job,
   type BenchMode,
 } from './benchPlan'
-import { api } from './model'
+import { api, pointName, limits as expected, judge } from './model'
+import { sameMeasurement, stamp } from './conductor'
 import { download } from './storage'
 const labels: Record<string, string> = {
   value: '数值',
@@ -60,7 +62,10 @@ function Field({
   value: unknown
   set: (x: unknown) => void
 }) {
-  const label = labels[name] || name
+  const label =
+    name === 'value' && op.mode === 'choice' && op.label.startsWith('读取已有测量')
+      ? '面板测量编号 MEAS'
+      : labels[name] || name
   const [text, change] = useState(JSON.stringify(value, null, 2))
   const [err, note] = useState('')
   const sample = op.params[name]
@@ -146,7 +151,9 @@ function Inspector({ s, op, d, apply }: { s: BenchStep; op: Op; d: Driver; apply
         </small>
       )}
       {op.mode === 'query' && <small>返回单位　{op.unit || '按仪器响应'}</small>}
-      {((op.mode === 'query' && op.unit) ||
+      {(((op.mode === 'query' || (op.mode === 'choice' && op.key.startsWith('measure_'))) &&
+        op.unit &&
+        !op.unit.includes(',')) ||
         (op.mode === 'native' && /measure_|get_|query_/.test(op.key))) && (
         <>
           <label className="shareToggle">
@@ -191,18 +198,42 @@ type Props = {
   plan: Rack
   drivers: Driver[]
   save: (r: Rack) => void
-  add: () => void
+  add: (id?: string) => void
+  identity?: { plan: Rack; preview: Preview }
+  restore: boolean
+  ai: boolean
+  recent?: Latest
+  finish: (r: Latest) => void
   lock: (b: boolean) => void
   focus: string
 }
-export function BenchRun({ mentor, plan, drivers, save, add, lock, focus }: Props) {
-  const [assistant, assist] = useState(false)
+export function BenchRun({
+  mentor,
+  plan: draft,
+  identity,
+  drivers,
+  save,
+  add,
+  lock,
+  focus,
+  recent,
+  restore,
+  ai,
+  finish,
+}: Props) {
+  const prior = restore ? recent : undefined
+  const [assistant, assist] = useState(ai)
+  const [history, view] = useState<Rack | undefined>(identity?.plan || prior?.plan)
+  const plan = history || draft
+  const altered = !!history && JSON.stringify(plan) !== JSON.stringify(draft)
   const { steps } = plan
   const [which, select] = useState(focus),
-    [mode, choose] = useState<BenchMode>('demo'),
+    [mode, choose] = useState<BenchMode>(identity?.preview.mode || prior?.job.mode || 'demo'),
     [busy, wait] = useState(false)
-  const [preview, show] = useState<Preview>(),
-    [job, refresh] = useState<Job>(),
+  const [preview, show] = useState<Preview | undefined>(
+      identity?.preview || (prior ? { rows: prior.rows, ticket: '', mode: prior.job.mode } : undefined)
+    ),
+    [job, refresh] = useState<Job | undefined>(prior?.job),
     [msg, note] = useState(''),
     [confirm, check] = useState(false),
     [phrase, type] = useState('')
@@ -217,17 +248,56 @@ export function BenchRun({ mentor, plan, drivers, save, add, lock, focus }: Prop
     error: '执行中断',
     stopped: '已停止',
     warning: '需要复核',
+    unknown: '状态未知',
     verification_failed: '校验失败',
   }
   const live = mode === 'live'
+  const board = mentor.step
+  const eligible = board && mentor.valid && d && op && sameMeasurement(op, d, board)
+  const match =
+    eligible &&
+    board &&
+    s?.target?.project === mentor.project &&
+    s.target.step === board.id &&
+    stamp(board) === s.target.point
+  const [accepted, confirmPoint] = useState('')
+  const reading = completed.find((t) => t.index === steps.indexOf(s))
+  const verified = reading?.value
+  const selectedKey = job?.job + '-' + s?.id
+  const [recorded, mark] = useState<string[]>([])
+  function bindPoint() {
+    if (!board || !s) return
+    const target = {
+      project: mentor.project,
+      step: board.id,
+      ref: pointName(board.point),
+      reference: pointName(board.ground),
+      quantity: board.quantity,
+      point: stamp(board),
+    }
+    edit(steps.map((r) => (r === s ? { ...s, target } : r)))
+  }
+  useEffect(() => {
+    if (job && preview && !running && job.status !== 'unknown') finish({ job, rows: preview.rows, plan })
+  }, [job?.job, job?.status])
+  function recall(record: Latest) {
+    view(record.plan)
+    show({ rows: record.rows, ticket: '', mode: record.job.mode })
+    refresh(record.job)
+    choose(record.job.mode)
+    select(record.plan.steps[0]?.id || '')
+    note('')
+  }
   useEffect(() => {
     if (!running || !job) return
     let liveView = true
-    let timer = 0
+    let timer = 0,
+      errors = 0
     const poll = async () => {
       try {
         const next = await api<Job>('bench', { action: 'status', job: job.job })
         if (!liveView) return
+        errors = 0
         refresh(next)
         note('')
         if (next.status !== 'running') {
@@ -236,6 +306,16 @@ export function BenchRun({ mentor, plan, drivers, save, add, lock, focus }: Prop
         }
       } catch (e) {
         if (!liveView) return
+        if (++errors >= 8) {
+          refresh({
+            ...job,
+            status: 'unknown',
+            message: '与本机服务失去联系，运行状态未知。请先现场核对，勿重复启动。',
+          })
+          note('')
+          lock(false)
+          return
+        }
         note('正在恢复进度，切勿重复启动 · ' + (e as Error).message)
       }
       if (liveView) timer = window.setTimeout(poll, 450)
@@ -247,6 +327,8 @@ export function BenchRun({ mentor, plan, drivers, save, add, lock, focus }: Prop
     }
   }, [running, job?.job])
   function reset() {
+    if (history || job) choose('demo')
+    view(undefined)
     show(undefined)
     refresh(undefined)
     note('')
@@ -289,6 +371,7 @@ export function BenchRun({ mentor, plan, drivers, save, add, lock, focus }: Prop
     return (
       <BenchAI
         mentor={mentor}
+        readOnly={altered}
         plan={plan}
         drivers={drivers}
         run={job && preview ? { job, rows: preview.rows } : undefined}
@@ -322,13 +405,18 @@ export function BenchRun({ mentor, plan, drivers, save, add, lock, focus }: Prop
           </h3>
           {!preview ? (
             <div className="flowBar">
+              {recent && (
+                <button className="link" disabled={busy} onClick={() => recall(recent)}>
+                  上次记录
+                </button>
+              )}
               {!!plan.slots.length && (
                 <button className="link" disabled={busy} onClick={() => assist(true)}>
                   <Sparkles size={15} />
                   AI 编排
                 </button>
               )}
-              <button className="link" disabled={busy} onClick={add}>
+              <button className="link" disabled={busy} onClick={() => add()}>
                 <Plus size={15} />
                 添加操作
               </button>
@@ -376,6 +464,11 @@ export function BenchRun({ mentor, plan, drivers, save, add, lock, focus }: Prop
                     </small>
                     <b>{op?.label || '操作失效'}</b>
                     {Object.keys(row.params).length > 0 && <small>{hint(row.params)}</small>}
+                    {row.target && (
+                      <small>
+                        测点　{row.target.ref} → {row.target.reference}
+                      </small>
+                    )}
                     {row.gate && (
                       <small>
                         允许区间 · {row.gate.join(' – ')} {op?.unit}
@@ -383,7 +476,13 @@ export function BenchRun({ mentor, plan, drivers, save, add, lock, focus }: Prop
                     )}
                   </span>
                   {job ? (
-                    <strong>{resultLabel(detail!, t)}</strong>
+                    <strong className={t?.status === 'limit' ? 'error' : ''}>
+                      {!running && !t
+                        ? '未执行'
+                        : !running && t?.event === 'start'
+                          ? '未完成'
+                          : resultLabel(detail!, t)}
+                    </strong>
                   ) : op?.sensitive ? (
                     <em>需复核</em>
                   ) : (
@@ -423,7 +522,7 @@ export function BenchRun({ mentor, plan, drivers, save, add, lock, focus }: Prop
                   </div>
                 )}
                 {detail && (
-                  <details open={row === s}>
+                  <details open={!job && row === s}>
                     <summary>
                       {detail.address || (live ? '本机工作块' : '模拟数据')}{' '}
                       {t?.us ? ' · ' + (t.us / 1000).toFixed(1) + ' ms' : ''}
@@ -442,7 +541,7 @@ export function BenchRun({ mentor, plan, drivers, save, add, lock, focus }: Prop
         <div className="railBody">
           {!preview && s && op && d && (
             <fieldset disabled={busy}>
-              <button className="link" onClick={add}>
+              <button className="link" onClick={() => add(slot?.id)}>
                 {slot?.address || '仪器配置'} →
               </button>
               <Inspector
@@ -452,6 +551,37 @@ export function BenchRun({ mentor, plan, drivers, save, add, lock, focus }: Prop
                 op={op}
                 apply={(step) => edit(steps.map((r) => (r.id === step.id ? step : r)))}
               />
+              {(eligible || s.target) && (
+                <section className="pointLink">
+                  <small>板卡测点</small>
+                  {s.target && (
+                    <>
+                      <b>
+                        {s.target.ref} → {s.target.reference}
+                      </b>
+                      <button
+                        className="link"
+                        onClick={() => edit(steps.map((r) => (r === s ? { ...s, target: undefined } : r)))}
+                      >
+                        解除关联
+                      </button>
+                    </>
+                  )}
+                  {eligible && board && !match && (
+                    <button className="link" onClick={bindPoint}>
+                      关联 {pointName(board.point)} → {pointName(board.ground)}
+                    </button>
+                  )}
+                  {board && match && board.range && (
+                    <button
+                      className="link"
+                      onClick={() => edit(steps.map((r) => (r === s ? { ...s, gate: board.range } : r)))}
+                    >
+                      使用板卡区间 {expected(board)}
+                    </button>
+                  )}
+                </section>
+              )}
             </fieldset>
           )}
           {!steps.length && (
@@ -466,7 +596,9 @@ export function BenchRun({ mentor, plan, drivers, save, add, lock, focus }: Prop
               <h3>{live ? '确认实机计划' : '演练已就绪'}</h3>
               <p>
                 {live
-                  ? '将连接左侧列出的设备。请逐项检查实际地址、工作模式、量程、探头和负载。中止不会自动关闭输出。'
+                  ? identity && history
+                    ? '只查询这台仪器的标识，核对返回信息后释放连接。不会运行联动草稿。'
+                    : '将连接左侧列出的设备。请逐项检查实际地址、工作模式、量程、探头和负载。中止不会自动关闭输出。'
                   : '只用合成数据检查流程和停止条件。不会连接仪器、改变输出或采集真实波形。'}
               </p>
               {live && (
@@ -493,6 +625,23 @@ export function BenchRun({ mentor, plan, drivers, save, add, lock, focus }: Prop
           {job && (
             <section className="inspector">
               <h3>{live ? '实机运行' : '模拟运行'}</h3>
+              {job.started && <small>{new Date(job.started).toLocaleString()}</small>}
+              {!running && (
+                <div className="runSummary">
+                  <b>
+                    {completed.filter((e) => typeof e.value === 'number').length}
+                    <small>条数值</small>
+                  </b>
+                  <b>
+                    {completed.filter((e) => e.status === 'limit').length}
+                    <small>未达条件</small>
+                  </b>
+                  <b>
+                    {steps.length - completed.length}
+                    <small>未完成</small>
+                  </b>
+                </div>
+              )}
               <p>
                 {running
                   ? '每项完成后更新结果，可请求停止。'
@@ -502,6 +651,57 @@ export function BenchRun({ mentor, plan, drivers, save, add, lock, focus }: Prop
               </p>
               {job.events.find((e) => e.folder)?.folder && (
                 <small>本轮目录　{job.events.find((e) => e.folder)?.folder}</small>
+              )}
+              {!running &&
+                live &&
+                job.status === 'success' &&
+                board &&
+                match &&
+                d &&
+                reading?.at &&
+                typeof verified === 'number' && (
+                  <div className="pointLink">
+                    <small>写入当前测点 · {judge(board, verified)}</small>
+                    <b>
+                      {pointName(board.point)}　{verified} {op?.unit}
+                    </b>
+                    {mentor.record ? (
+                      <>
+                        <label className="shareToggle">
+                          <input
+                            type="checkbox"
+                            checked={accepted === selectedKey}
+                            onChange={(e) => confirmPoint(e.target.checked ? selectedKey : '')}
+                          />
+                          已核对板卡、接线、通道与测量时间
+                        </label>
+                        <button
+                          className="secondary"
+                          disabled={accepted !== selectedKey || recorded.includes(selectedKey)}
+                          onClick={() => {
+                            mentor.record?.(
+                              reading.at!,
+                              verified,
+                              d.model +
+                                (typeof s.params.channel === 'number' ? ' CH' + s.params.channel : '') +
+                                ' · 联动'
+                            )
+                            mark([...recorded, selectedKey])
+                          }}
+                        >
+                          {recorded.includes(selectedKey) ? '已记录' : '写入工程记录'}
+                        </button>
+                      </>
+                    ) : (
+                      <small>请在真实工程且无活动序列时记录。</small>
+                    )}
+                  </div>
+                )}
+              {identity && history && reading?.detail && (
+                <details open className="mentorData">
+                  <summary>标识查询返回</summary>
+                  <pre className="idDisplay">{reading.detail}</pre>
+                </details>
               )}
               {job.message && <p className="error">{job.message}</p>}
               {!running && (
@@ -515,7 +715,7 @@ export function BenchRun({ mentor, plan, drivers, save, add, lock, focus }: Prop
                     )
                   }
                 >
-                  导出运行记录（含地址）
+                  {live ? '导出运行记录（含地址）' : '导出演练记录'}
                 </button>
               )}
             </section>
@@ -553,7 +753,7 @@ export function BenchRun({ mentor, plan, drivers, save, add, lock, focus }: Prop
             </button>
           ) : (
             <>
-              {job && (
+              {job && job.status !== 'unknown' && (
                 <button className="primary" onClick={() => assist(true)} disabled={busy}>
                   <Sparkles size={16} />
                   AI 复盘

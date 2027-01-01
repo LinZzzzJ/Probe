@@ -17,12 +17,16 @@ export type Tick = {
   event: 'start' | 'complete' | 'ready'
   index: number
   status?: 'done' | 'limit'
+  at?: number
+  label?: string
   value?: number | null
   detail?: string
   us?: number
   folder?: string
 }
+export type Latest = { plan: Rack; rows: StationRow[]; job: Job }
 export type Job = {
+  started?: number
   job: string
   events: Tick[]
   status: string
@@ -78,5 +82,6 @@ export function resultLabel(r: StationRow, t?: Tick) {
   if (!t) return '等待'
   if (t.event === 'start') return '执行中'
   if (typeof t.value === 'number') return Number(t.value.toPrecision(8)) + ' ' + r.unit
+  if (t.label) return t.label
   return t.detail === 'null' ? '已返回' : (t.detail || '已返回').replace(/^"|"$/g, '').slice(0, 44)
 }

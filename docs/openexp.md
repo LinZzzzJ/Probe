@@ -10,6 +10,24 @@
 
 计划上限 32 台、128 步。遇到通信错误、校验错误或数值超限会停止后续步骤。保存到本机的地址和参数与工程备份分开。导出运行记录包含仪器地址，请保留在受控环境。
 
+### 设备库与通信环境
+
+本次开发环境中，通用目录有 210 个 VISA 型号，按型号累计 9,973 个操作项。专用入口覆盖本机 SDK 已登记且未弃用的 255 个工作块，另有 DG5251 标识、正弦波及输出三个接口。专用驱动包括 MSO54、MSO64、DM3068、DP932A、DPS-6005DU、DG5351、BDM_36A8ET、BDM_64A8、BDM_64A8ET 和 BDM_CLK_A_TEMP。部分与 VISA 目录重合。工具、文件、UDP 采集及别名不作为不同型号统计。
+
+「概览」只检查本机依赖，不扫描设备。PyVISA 需要本机厂商 VISA 或可用的 PyVISA-py 后端。USB/GPIB 还取决于控制器、设备驱动和底层库。串口需 pyserial，原工作台需 PySide6。填写地址后，在支持标识查询的设备上点击「核对设备标识」，先预览再单独确认。地址已配置不等于在线。
+
+### 联动记录与板卡
+
+「上次记录」保留在服务进程内，重启前请导出重要数据。离开联动页后可以从概览重看本轮读数。状态未知时应在现场核对仪器，禁止重复下发。数值停止条件按单个返回值和原单位比较，多值或缺失值无法满足此条件。时间是软件顺序，不提供硬件同步触发保证。
+
+在联动编辑页选择匹配的万用表或示波器操作，可显式关联当前板卡的测点和参考端。量纲匹配后可另选板卡的区间作为停止条件。确认成功的实机结果后，在对应行执行写入。只适用于实际工程且测点与参考端有效、无活动任务或序列时。演练不写入工程。关联不能证明实物接线正确。重复读数应独立核实测量条件。
+
+### 方案交换
+
+- Probe 方案 JSON 保留参与仪器的型号、顺序、参数与区间。移除地址、仪器别名和工程测点绑定。操作参数仍可能含设备配置，分享前请检查。
+- openEXP 实验 JSON 由本机 SDK 读写。导出包括地址，不含工程测点关联。含 Probe 停止区间或 DG5251 扩展的方案需保存为 Probe 格式。导入只取顺序链上的固定操作与连接，不迁移可选设备、窗口布局、自定义标题和本机程序路径。导入需要核对后替换草稿，默认演练。
+- 循环、扫描、分支、条件、共享资源、清理、保护、变量、第三方扩展和自定义底层设置请用「方案 → 打开本机 openEXP」。原工作台独立运行，请在其中选择文件并核对。导入不会加载外部插件或执行文件中指定的程序。
+
 ## 单点读数
 
 Probe 将一次已确认的测量交给本机 openEXP，复用其多品牌仪器工作块。openEXP 负责检查 VISA 地址、管理会话、核验厂商与型号、检查万用表面板功能、发送查询、解析数值和释放连接。Probe 不包含仪器驱动或任意命令入口。
@@ -73,12 +91,12 @@ export PROBE_OPENEXP_PYTHON="$HOME/projects/openEXP/source/.venv/bin/python"
 
 ```powershell
 $env:PROBE_TEST_OPENEXP = '1'
-& $env:PROBE_OPENEXP_PYTHON -B -m unittest discover -s tests -p test_instruments.py -v
+& $env:PROBE_OPENEXP_PYTHON -B -m unittest discover -s tests -v
 Remove-Item Env:PROBE_TEST_OPENEXP
 ```
 
 ```sh
-PROBE_TEST_OPENEXP=1 "$PROBE_OPENEXP_PYTHON" -B -m unittest discover -s tests -p test_instruments.py -v
+PROBE_TEST_OPENEXP=1 "$PROBE_OPENEXP_PYTHON" -B -m unittest discover -s tests -v
 ```
 
 核验范围包括三款万用表的九种查询组合、三款示波器的二十四种通道与测量项组合、地址拒绝、型号不符、面板模式不符、无效值和连接释放。未验证真实硬件、固件兼容性、测量准确度和跨机部署。

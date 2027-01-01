@@ -895,6 +895,29 @@ function Workbench({
       <Bench
         mentor={{
           config: assigned('bench', config),
+          project: p.id,
+          valid: valid && !found,
+          record:
+            !valid || !s || found || p.pending || p.mission?.active || board.demo
+              ? undefined
+              : (at, value, name) => {
+                  const entry = makeEntry(s, value, 'openexp', name)
+                  entry.when = new Date(at).toISOString()
+                  if (
+                    history.some((r) => r.mode === 'openexp' && r.when === entry.when && r.device === name)
+                  ) {
+                    notify('这条读数已记录')
+                    return
+                  }
+                  if (p.conditions)
+                    entry.setup = JSON.stringify([
+                      p.conditions.revision,
+                      p.conditions.serial,
+                      p.conditions.setup,
+                    ])
+                  store({ ...p, history: [...history, entry] })
+                  notify('已记录 ' + pointName(s.point) + ' · ' + entry.verdict)
+                },
           step: s,
           settings: () => open('settings'),
           usage: () => open('usage'),

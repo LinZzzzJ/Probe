@@ -1,4 +1,5 @@
 """Executed only by the trusted project interpreter. Never import user-provided modules."""
+
 import json
 import sys
 
@@ -17,73 +18,178 @@ NATIVE = {
     "data": ("流程", "本机", 1, ("文件输出",)),
 }
 GENERATOR = {
-    "identify": ("查询标识", {}), "set_sine": ("配置正弦波", {"freq_hz": 1000.0, "amp_vpp": 0.1, "offset_v": 0.0}),
+    "identify": ("查询标识", {}),
+    "set_sine": ("配置正弦波", {"freq_hz": 1000.0, "amp_vpp": 0.1, "offset_v": 0.0}),
     "output": ("切换输出", {"enable": False}),
 }
 
 
 def visa_op(model, p, name, a):
-    from detector_gui import bench_profiles as profiles, operation_index as index
+    from detector_gui import bench_profiles as profiles
+    from detector_gui import operation_index as index
+
     params = {}
     if a.uses_channel:
         params["channel"] = 1
     options = {}
     if a.mode == "number":
-        options["limits"] = [profiles.bounds(model, name, k+1) for k in range(p.channels if a.uses_channel else 1)]
+        options["limits"] = [
+            profiles.bounds(model, name, k + 1) for k in range(p.channels if a.uses_channel else 1)
+        ]
         params["value"] = None
     elif a.mode == "choice":
         options["choices"] = list(a.choices)
         params["value"] = None
-    return dict(key=name, label=a.label, group=index.group(p.kind, name, a.label),
-                mode=a.mode, unit=a.unit, params=params, sensitive=bool(a.is_write or a.mode != "query"), **options)
+    return dict(
+        key=name,
+        label=a.label,
+        group=index.group(p.kind, name, a.label),
+        mode=a.mode,
+        unit=a.unit,
+        params=params,
+        sensitive=bool(a.is_write or a.mode != "query"),
+        **options,
+    )
 
 
 def native_op(key, title, params):
     from detector_gui import operation_index as index
+
     family, name = key.split(".", 1)
     passive = name == "identify" or name.startswith(("query_", "get_", "list_"))
     if key in ("flow.wait", "dps.measure", "dps.estimate_power") or key.startswith("psu.measure_"):
         passive = True
-    return dict(key=key, label=title, params=params, mode="native", sensitive=not passive,
-                group=index.group(family, name, title) or "专用操作", unit="")
+    unit = {
+        "psu.measure_voltage": "V",
+        "psu.measure_current": "A",
+        "psu.measure_power": "W",
+        "scope.measure_vpp": "V",
+        "scope.measure_mean": "V",
+        "scope.measure_rms": "V",
+        "scope.measure_frequency": "Hz",
+        "scope.measure_period": "s",
+        "dps.estimate_power": "W",
+        "dm3068.measure_frequency": "Hz",
+        "dm3068.measure_voltage": "V",
+        "dm3068.measure_resistance": "Ω",
+    }.get(key, "")
+    return {
+        "key": key,
+        "label": title,
+        "params": params,
+        "mode": "native",
+        "sensitive": not passive,
+        "group": index.group(family, name, title) or "专用操作",
+        "unit": unit,
+    }
 
 
 def catalog():
-    from detector_gui import bench_profiles as profiles, experiment_model as exp
+    from detector_gui import bench_profiles as profiles
+    from detector_gui import experiment_model as exp
     from instrument_control import DG5251
+
     devices = {}
     counts = {"visa": len(profiles.PROFILES), "actions": 0, "blocks": 0}
     for model, profile in profiles.PROFILES.items():
         ops = [visa_op(model, profile, name, op) for name, op in profile.actions.items()]
         counts["actions"] += len(ops)
-        devices[model] = dict(model=model, brand=profile.brand, kind=profile.kind, family=profile.family,
-                              channels=profile.channels, port="VISA", ops=ops)
+        devices[model] = {
+            "model": model,
+            "brand": profile.brand,
+            "kind": profile.kind,
+            "family": profile.family,
+            "channels": profile.channels,
+            "port": "VISA",
+            "ops": ops,
+        }
     for code, (kind, port, channels, models) in NATIVE.items():
-        ops = [native_op(k, title, params) for k, (_, title, params) in exp.BLOCKS.items()
-               if k.startswith(code + ".") and k not in exp.DEPRECATED_BLOCKS and k != "flow.extension"]
+        ops = [
+            native_op(k, title, params)
+            for k, (_, title, params) in exp.BLOCKS.items()
+            if k.startswith(code + ".") and k not in exp.DEPRECATED_BLOCKS and k != "flow.extension"
+        ]
         counts["blocks"] += len(ops)
         for model in models:
-            row = devices.setdefault(model, dict(model=model, brand="openEXP", kind=kind,
-                                               family="专用驱动", channels=channels, port=port, ops=[]))
+            row = devices.setdefault(
+                model,
+                {
+                    "model": model,
+                    "brand": "openEXP",
+                    "kind": kind,
+                    "family": "专用驱动",
+                    "channels": channels,
+                    "port": port,
+                    "ops": [],
+                },
+            )
             row["ops"].extend(ops)
     devices["DPA932A"].update(brand="RIGOL", family="DP932A · DPA932A 专用驱动")
-    devices["DG5251"] = dict(model="DG5251", brand="openEXP", kind="波形发生器", family="专用驱动",
-                              channels=1, port="VISA", ops=[native_op("dg5251."+k, title, params)
-                              for k, (title, params) in GENERATOR.items() if callable(getattr(DG5251, k, None))])
+    devices["DG5251"] = {
+        "model": "DG5251",
+        "brand": "openEXP",
+        "kind": "波形发生器",
+        "family": "专用驱动",
+        "channels": 1,
+        "port": "VISA",
+        "ops": [
+            native_op("dg5251." + k, title, params)
+            for k, (title, params) in GENERATOR.items()
+            if callable(getattr(DG5251, k, None))
+        ],
+    }
     counts["dedicated"] = len(devices["DG5251"]["ops"])
     return {"devices": list(devices.values()), "counts": counts}
 
 
+def dependencies():
+    """Inspect installed libraries only, never enumerate or open resources."""
+    import os
+    from importlib.util import find_spec
+    from pathlib import Path
+    from shutil import which
+
+    visa = ""
+    try:
+        from pyvisa.ctwrapper.highlevel import IVIVisaLibrary
+
+        if IVIVisaLibrary.get_library_paths():
+            visa = "VISA"
+        elif find_spec("pyvisa_py"):
+            visa = "PyVISA-py"
+    except (OSError, RuntimeError, ImportError, ValueError):
+        visa = ""
+    tool = (
+        os.getenv("PROBE_DUMPCAP")
+        or which("dumpcap")
+        or str(Path(os.getenv("ProgramFiles", "C:/Program Files")) / "Wireshark/dumpcap.exe")
+    )
+    return {
+        "visa": visa,
+        "serial": bool(find_spec("serial")),
+        "gui": bool(find_spec("PySide6")),
+        "capture": Path(tool).is_file(),
+    }
+
+
 def process(data):
     if data["action"] == "catalog":
-        return catalog()
-    if data["action"] in ("preview","execute"):
+        return dict(catalog(), dependencies=dependencies())
+    if data["action"] in ("import", "export"):
+        from bench_files import export_file, import_file
+
+        if data["action"] == "import":
+            return import_file(data["document"], catalog())
+        return export_file(data["plan"], catalog())
+    if data["action"] in ("preview", "execute"):
         from bench_plan import script
-        draft, rows = script(data["plan"],catalog(),data["mode"]=="demo")
+
+        draft, rows = script(data["plan"], catalog(), data["mode"] == "demo")
         if data["action"] == "preview":
-            return dict(rows=rows)
+            return {"rows": rows}
         from bench_run import run
-        return run(data,draft,rows,send)
+
+        return run(data, draft, rows, send)
     raise ValueError("不支持此操作。")
 
 
@@ -93,11 +199,12 @@ def send(obj):
 
 if __name__ == "__main__":
     from pathlib import Path
+
     sys.path.insert(0, sys.argv[1])
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     try:
         send(process(json.loads(sys.stdin.buffer.readline())))
     except ImportError:
         send({"error": "openEXP 缺少工作块模块或依赖。请使用包含多品牌仪器和专用工作块的版本。"})
-    except Exception as exc:
+    except (ValueError, KeyError, IndexError, TypeError, RuntimeError, OSError, ArithmeticError) as exc:
         send({"error": str(exc)[:390] or "无法读取仪器配置。"})

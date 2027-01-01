@@ -4,9 +4,18 @@ import { api, type ApiConfig, type Step } from './model'
 import { type Driver, type Rack, type BenchStep } from './bench'
 import { offers, facts, materialize, verifyStudy, type RunData, type Offer } from './conductor'
 import type { Study } from './reasoning'
-export type Mentor = { config: ApiConfig; step?: Step; settings: () => void; usage: () => void }
+export type Mentor = {
+  project: string
+  valid: boolean
+  record?: (date: number, value: number, name: string) => void
+  config: ApiConfig
+  step?: Step
+  settings: () => void
+  usage: () => void
+}
 type Props = {
   mentor: Mentor
+  readOnly?: boolean
   plan: Rack
   drivers: Driver[]
   run?: RunData
@@ -15,7 +24,7 @@ type Props = {
   lock: (v: boolean) => void
 }
 const goals = ['核对供电与纹波', '检查时钟频率与占空比', '排查电流和功耗异常']
-export function BenchAI({ plan, drivers, run, back, accept, mentor, lock }: Props) {
+export function BenchAI({ plan, drivers, run, back, accept, mentor, lock, readOnly }: Props) {
   const { config, step } = mentor
   const [goal, type] = useState(run ? '对照本轮结果，解释异常并给出下一步复测建议。' : goals[0])
   const [attach, check] = useState(false),
@@ -27,7 +36,7 @@ export function BenchAI({ plan, drivers, run, back, accept, mentor, lock }: Prop
     [chosen, select] = useState<string[]>([])
   const list = offers(plan, drivers, goal, channels, enabled)
   const evidence = [
-    ...facts(plan, drivers, attach ? step : undefined, run),
+    ...facts(plan, drivers, attach ? step : undefined, run, mentor.project),
     ...list.map(({ id, text }) => ({ id, text })),
   ]
   const ready = !!config.model && !!config.baseUrl
@@ -219,7 +228,11 @@ export function BenchAI({ plan, drivers, run, back, accept, mentor, lock }: Prop
               </button>
             </div>
             {result ? (
-              <p>只追加勾选的步骤。原有步骤会保留，运行前请核对接线、通道和阈值。</p>
+              <p>
+                {readOnly
+                  ? '当前草稿已变化，本次复盘仅供查看。'
+                  : '只追加勾选的步骤。原有步骤会保留，运行前请核对接线、通道和阈值。'}
+              </p>
             ) : (
               <>
                 <p>
@@ -257,7 +270,7 @@ export function BenchAI({ plan, drivers, run, back, accept, mentor, lock }: Prop
             <>
               <button
                 className="primary"
-                disabled={!chosen.length || chosen.length + plan.steps.length > 128}
+                disabled={readOnly || !chosen.length || chosen.length + plan.steps.length > 128}
                 onClick={() => accept(materialize(result.items.filter((a) => chosen.includes(a.id))))}
               >
                 <ArrowDownToLine size={16} />
