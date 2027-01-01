@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import {
   ArrowUpRight,
   Route,
@@ -13,6 +13,7 @@ import {
   Plus,
   Home,
 } from 'lucide-react'
+import { artwork } from './artwork'
 import { Updates } from './Updates'
 import { recent, automatic, recovery, checkpoint, type Project } from './storage'
 import { setAppearance, preference, type Appearance } from './appearance'
@@ -86,6 +87,23 @@ export function BoardPreview({ board: b }: { board: Board }) {
         ))}
       </svg>
     </div>
+  )
+}
+// Render only the active board at full detail. Recent projects keep their bounded SVG previews.
+function CurrentBoard({ board }: { board: Board }) {
+  const host = useRef<HTMLDivElement>(null)
+  const drawable = board.width > 0 && board.height > 0
+  useEffect(() => {
+    if (!drawable) return
+    const container = host.current!
+    const { canvas } = artwork(board, 'top')
+    container.replaceChildren(canvas)
+    return () => container.replaceChildren()
+  }, [board, drawable])
+  return drawable ? (
+    <div className="miniBoard" role="img" aria-label="当前板卡正面预览" ref={host} />
+  ) : (
+    <BoardPreview board={board} />
   )
 }
 export function Hub({
@@ -173,7 +191,7 @@ export function Hub({
     <section className="hub">
       <div className="hubHero">
         <div>
-          <small>PROBE　/　{__APP_VERSION__}</small>
+          <small>当前工程　·　Probe {__APP_VERSION__}</small>
           <h3>{p.board.name}</h3>
           <p>
             {p.board.components.length} 个器件　·　{p.steps.length} 项测试　·　{p.history.length} 条记录
@@ -188,7 +206,7 @@ export function Hub({
             </button>
           </div>
         </div>
-        <BoardPreview board={p.board} />
+        <CurrentBoard board={p.board} />
       </div>
       <nav className="workModes" aria-label="工作方式">
         <button disabled={busy} onClick={() => open('pilot')}>
@@ -307,32 +325,37 @@ export function Preferences({
   return (
     <>
       <h3>{en ? 'Navigation language' : '导航与主操作语言'}</h3>
-      <div className="segment full">
-        <button className={!en ? 'chosen' : ''} onClick={() => setLanguage(false)}>
+      <div className="segment full languageChoice">
+        <button aria-pressed={!en} className={!en ? 'chosen' : ''} onClick={() => setLanguage(false)}>
           简体中文
         </button>
-        <button className={en ? 'chosen' : ''} onClick={() => setLanguage(true)}>
+        <button aria-pressed={en} className={en ? 'chosen' : ''} onClick={() => setLanguage(true)}>
           English
         </button>
       </div>
       <h3>{en ? 'Appearance' : '外观'}</h3>
-      <div className="segment full">
+      <div className="appearanceChoice">
         {(['auto', 'light', 'dark'] as Appearance[]).map((key, i) => (
           <button
             key={key}
+            aria-pressed={appearance === key}
             className={appearance === key ? 'chosen' : ''}
             onClick={() => {
               theme(key)
               setAppearance(key)
             }}
           >
+            <span className={'themeSample ' + key} aria-hidden="true">
+              <i />
+            </span>
             {(en ? ['System', 'Light', 'Dark'] : ['跟随系统', '浅色', '深色'])[i]}
           </button>
         ))}
       </div>
-      <label className="shareToggle">
+      <label className="shareToggle startupPreference">
         <input
           type="checkbox"
+          role="switch"
           checked={startup}
           onChange={(e) => {
             start(e.target.checked)

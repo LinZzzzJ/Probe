@@ -24,14 +24,13 @@ dialog:has(.hub) {
 .hubHero {
   display: grid;
   grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
-  border: 1px solid var(--line);
-  border-radius: 20px;
-  background: linear-gradient(115deg, var(--light), var(--pale));
+  border-radius: var(--radius-panel);
+  background: radial-gradient(ellipse at 85% 25%, var(--pale), transparent 58%), var(--light);
   padding: 26px 30px;
   align-items: center;
 }
 .hubHero h3 {
-  font-size: clamp(22px, 3vw, 32px);
+  font-size: clamp(22px, 3vw, 28px);
   letter-spacing: -1px;
   margin: 6px 0;
   overflow-wrap: anywhere;
@@ -39,8 +38,7 @@ dialog:has(.hub) {
 .hubHero small {
   color: var(--blue);
   font-weight: 650;
-  font-size: 11px;
-  letter-spacing: 1.2px;
+  font-size: 12px;
 }
 .miniBoard {
   height: 100px;
@@ -55,7 +53,8 @@ dialog:has(.hub) {
   filter: drop-shadow(0 6px 4px #0019273d);
 }
 .hubHero .miniBoard {
-  height: 164px;
+  height: 176px;
+  overflow: visible;
   background: none;
   padding: 0;
 }
@@ -129,7 +128,8 @@ dialog:has(.hub) {
     display: block;
   }
   .hubHero > .miniBoard {
-    display: none;
+    height: 112px;
+    margin-top: 10px;
   }
   .studioRow {
     gap: 4px;
@@ -206,10 +206,147 @@ dialog:has(.hub) {
     grid-template-columns: 1fr;
   }
   .workModes button {
-    grid-template-columns: 26px 1fr auto;
+    grid-template-columns: 26px 1fr;
     align-items: center;
+  }
+  .workModes small {
+    grid-column: 2;
   }
   .workModes svg {
     margin: 0;
+  }
+}
+
+.hubHero .miniBoard canvas {
+  width: 84%;
+  height: 84%;
+  align-self: center;
+  object-fit: contain;
+  transform: rotate(-7deg);
+  filter: var(--pcb-shadow);
+}
+.hubHero .studioRow button {
+  width: auto;
+  border-radius: 20px;
+  padding-inline: 16px;
+}
+.hub > .studioRow {
+  gap: 4px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.hub .workModes button {
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.hub .workModes button:hover,
+.projectTile:hover {
+  background: var(--light);
+  box-shadow: var(--shade);
+}
+.workModes button svg,
+.startupPreference + .rows button svg:first-child {
+  width: 30px;
+  height: 30px;
+  padding: 6px;
+  background: var(--pale);
+  color: var(--blue);
+  border-radius: 9px;
+}
+.appearanceChoice {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.appearanceChoice button {
+  display: grid;
+  font-size: 13px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.themeSample {
+  background: linear-gradient(135deg, #b7e3fa, #4280df 65%, #5e5de0);
+  border-radius: 10px;
+  padding: 10px 14%;
+}
+.themeSample i {
+  display: block;
+  height: 46px;
+  border-radius: 6px;
+  box-shadow: 0 2px 6px #10244d33;
+  background: linear-gradient(90deg, #e3ecfa 30%, white 30%);
+}
+.themeSample.dark i {
+  background: linear-gradient(90deg, #39405b 30%, #21232d 30%);
+}
+.themeSample.auto i {
+  background: linear-gradient(90deg, #e3ecfa 30%, white 30% 50%, #21232d 50%);
+}
+.appearanceChoice .chosen {
+  color: var(--blue);
+  font-weight: 600;
+}
+.chosen .themeSample {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.startupPreference,
+.startupPreference + .rows {
+  background: var(--light);
+  border-radius: var(--radius-group);
+  padding-inline: 12px;
+}
+.startupPreference {
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  padding-block: 12px;
+}
+.startupPreference + .rows {
+  max-height: none;
+}
+.startupPreference + .rows .row {
+  padding: 9px 0;
+}
+.startupPreference + .rows .row:last-child {
+  justify-content: flex-start;
+}
+@media (forced-colors: none) {
+  .startupPreference input[role='switch'] {
+    appearance: none;
+    width: 36px;
+    height: 22px;
+    flex: none;
+    padding: 2px;
+    margin: 0;
+    border: 0;
+    border-radius: 16px;
+    background: var(--muted);
+    cursor: pointer;
+  }
+  .startupPreference input::after {
+    content: '';
+    display: block;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: white;
+    transition: transform 0.16s var(--ease);
+  }
+  .startupPreference input:checked {
+    background: var(--action);
+  }
+  .startupPreference input:checked::after {
+    transform: translateX(14px);
+  }
+}
+@media (max-width: 420px) {
+  .hubHero .studioRow button {
+    padding-inline: 8px;
+  }
+  .hub .between {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .hubHero {
+    padding: 16px;
   }
 }

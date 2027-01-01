@@ -14,12 +14,13 @@ dialog:has(.quickFind) {
   margin: max(12px, min(15dvh, 120px)) auto 0;
   max-height: 84dvh;
   overflow: hidden;
-  border-radius: 18px;
+  border-radius: var(--radius-sheet);
 }
 dialog:has(.quickFind) header {
   position: absolute;
   right: 12px;
-  top: 14px;
+  top: 17px;
+  background: none;
   padding: 0;
 }
 dialog:has(.quickFind) h2 {
@@ -37,7 +38,8 @@ dialog .body:has(.quickFind) {
   color: var(--muted);
 }
 .query {
-  height: 58px;
+  height: 64px;
+  background: var(--light);
   border-bottom: 1px solid var(--line);
   padding: 0 52px 0 20px;
   color: var(--blue);
@@ -45,7 +47,7 @@ dialog .body:has(.quickFind) {
 .quickFind .query input {
   background: none;
   padding: 0;
-  font-size: 16px;
+  font-size: 18px;
   outline: none;
   border: none;
   border-radius: 0;
@@ -57,8 +59,8 @@ dialog .body:has(.quickFind) {
 .matches {
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 7px;
-  max-height: min(410px, calc(84dvh - 103px));
+  padding: 8px;
+  max-height: min(410px, calc(84dvh - 110px));
 }
 .matches [role='option'] {
   border-radius: 10px;
@@ -92,6 +94,7 @@ dialog .body:has(.quickFind) {
 }
 .findTips {
   height: 40px;
+  background: var(--light);
   padding: 0 18px;
   border-top: 1px solid var(--line);
   font-size: 12px;
