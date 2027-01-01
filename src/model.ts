@@ -1,4 +1,5 @@
-import { track } from './usage'
+import { metered } from './quota'
+import { track, currentProject } from './usage'
 export type Side = 'top' | 'bottom'
 export type XY = { x: number; y: number }
 export type Pad = XY & { side?: Side; number: string; net: string; w: number; h: number; rotation: number }
@@ -361,24 +362,28 @@ export function suggest(board: Board): Step[] {
   return steps.sort((a, b) => rankStep(a) - rankStep(b))
 }
 export async function api<T>(path: string, data?: object): Promise<T> {
-  const start = performance.now()
-  let ok = false,
-    usage: unknown
-  try {
-    const resp = await fetch(
-      '/api/' + path,
-      data
-        ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }
-        : {}
-    )
-    const result = await resp.json().catch(() => ({ error: '本地服务返回了无效响应' }))
-    usage = result?.usage
-    if (!resp.ok || result.error) throw new Error(result.error || '本地服务不可用')
-    ok = true
-    return result
-  } finally {
-    if (path === 'ai' && data) track(data, performance.now() - start, ok, usage)
+  const project = currentProject()
+  const execute = async () => {
+    const start = performance.now()
+    let ok = false,
+      usage: unknown
+    try {
+      const resp = await fetch(
+        '/api/' + path,
+        data
+          ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }
+          : {}
+      )
+      const result = await resp.json().catch(() => ({ error: '本地服务返回了无效响应' }))
+      usage = result?.usage
+      if (!resp.ok || result.error) throw new Error(result.error || '本地服务不可用')
+      ok = true
+      return result
+    } finally {
+      if (path === 'ai' && data) track(data, performance.now() - start, ok, usage, project)
+    }
   }
+  return path === 'ai' && data ? metered(data, execute) : execute()
 }
 export function csv(session: Session, mission?: Pick<import('./mission').Mission, 'proof' | 'goal'>) {
   const escape = (v: string | number) =>
@@ -398,6 +403,7 @@ export function csv(session: Session, mission?: Pick<import('./mission').Mission
       '来源',
       '设备',
       '依据',
+      '辅助读数与条件',
       ...(mission ? ['调试目标', '功能验收'] : []),
     ],
     ...session.history.map((r) => [
@@ -414,6 +420,7 @@ export function csv(session: Session, mission?: Pick<import('./mission').Mission
       sources[r.mode],
       r.device,
       r.step.basis || '',
+      r.setup || '',
       ...(mission ? [mission.goal, mission.proof || '待验证'] : []),
     ]),
   ]

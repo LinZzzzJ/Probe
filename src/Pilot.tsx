@@ -23,7 +23,8 @@ import {
 } from './model'
 import { stepTitle, stepNote } from './labels'
 import type { Project } from './storage'
-import { routed, type Study } from './reasoning'
+import { caption } from './profiles'
+import { routed, type Study, type Investigation } from './reasoning'
 import { rail } from './topology'
 import { rack, inventory, type Rack, type Catalog } from './bench'
 import type { Job, Preview } from './benchPlan'
@@ -32,6 +33,8 @@ import { scriptFor } from './narration'
 import { PilotBoard } from './PilotBoard'
 import { runConfirmed } from './pilotRun'
 import {
+  choices,
+  explainResult,
   paths,
   actualPoint,
   blankRig,
@@ -44,17 +47,33 @@ import {
   type Turn,
 } from './pilot'
 import './pilot.css'
-type Draft = { key: string; goal: string; history: Turn[]; saved: number; proof: string }
+type Draft = {
+  selected?: number
+  paused?: boolean
+  analyses: Investigation[]
+  key: string
+  goal: string
+  history: Turn[]
+  saved: number
+  proof: string
+}
 const drafts = new Map<string, Draft>()
 type Props = {
   p: Project
   config: ApiConfig
+  critic: ApiConfig
   lock: (v: boolean) => void
   link: (k: 'coach' | 'settings' | 'usage' | 'bench' | 'edit' | 'report' | 'photo' | 'topology') => void
-  save: (entries: RecordEntry[], goal: string, proof: string, start: number) => void
+  save: (
+    entries: RecordEntry[],
+    goal: string,
+    proof: string,
+    start: number,
+    analyses: Investigation[]
+  ) => void
 }
 const reason = (e: unknown) => (e instanceof Error ? e.message : '操作未完成')
-export function Pilot({ p, config, lock, link, save }: Props) {
+export function Pilot({ p, config, critic, lock, link, save }: Props) {
   const steps = routed(p),
     key = JSON.stringify([steps, p.links, p.history.length, p.history.at(-1)?.when])
   const last = drafts.get(p.id),
@@ -70,8 +89,10 @@ export function Pilot({ p, config, lock, link, save }: Props) {
     [count, account] = useState(0),
     [docs, include] = useState(false),
     [fault, inject] = useState(false)
-  const [insight, show] = useState<Study>(),
-    [pick, choose] = useState<number>(),
+  const [analyses, saveIdeas] = useState<Investigation[]>(d?.analyses || [])
+  const [question, ask] = useState(''),
+    [withheld, hold] = useState(!!d?.paused)
+  const [pick, choose] = useState<number | undefined>(d?.selected),
     [notice, warn] = useState(''),
     [settings, setup] = useState(false)
   const [input, type] = useState(''),
@@ -87,18 +108,38 @@ export function Pilot({ p, config, lock, link, save }: Props) {
   const [preview, stage] = useState<{ plan: Rack; preview: Preview }>()
   const slots = rack().slots
   useEffect(() => {
-    drafts.set(p.id, { key, goal, history, saved, proof: accepted ? proof : '' })
-  }, [key, p.id, goal, history, saved, accepted, proof])
+    drafts.set(p.id, {
+      analyses,
+      selected: pick,
+      paused: withheld,
+      key,
+      goal,
+      history,
+      saved,
+      proof: accepted ? proof : '',
+    })
+  }, [key, p.id, goal, history, saved, accepted, proof, analyses, pick, withheld])
   useEffect(() => {
     if (mode === 'openexp')
       inventory()
         .then(install)
         .catch((e) => warn(reason(e)))
   }, [mode])
-  const route = paths(p, goal, history),
-    idx = pick !== undefined && route.allowed.includes(pick) ? pick : route.allowed[0]
+  const recent =
+    analyses[0]?.recordCount === p.history.length - saved + history.length ? analyses[0] : undefined
+  const insight = recent?.study
+  const base = paths(p, goal, history)
+  const selectable = choices(p, base, history)
+  const selected = pick !== undefined && selectable.allowed.includes(pick) ? pick : base.allowed[0]
+  const route =
+    withheld && base.state === 'ready'
+      ? { ...base, state: 'hold', reason: '模型建议先补充证据。请查看下方研判，核实后可恢复本机路线。' }
+      : selected !== undefined && !base.allowed.includes(selected)
+        ? { ...base, reason: 'AI 建议复测同一点，核实读数能否重现。' }
+        : base
+  const idx = route.state === 'ready' ? selected : undefined
   const prev = history.at(-1),
-    s = steps[idx],
+    s = idx === undefined ? undefined : steps[idx],
     focus = s || prev?.entry.step
   const live = mode === 'openexp',
     ready = !!(config.model && config.baseUrl),
@@ -127,21 +168,52 @@ export function Pilot({ p, config, lock, link, save }: Props) {
     sign('')
     warn('')
   }
-  async function review(next: Turn[]) {
-    reset()
+  async function review(next: Turn[], query = '') {
+    stage(undefined)
+    sign('')
+    mark(false)
     busy('AI 研判中')
-    show(undefined)
-    choose(undefined)
-    const route = paths(p, goal, next)
-    const response = await api<{ study: Study }>('ai', {
+    const route = choices(p, paths(p, goal, next), next)
+    const input = packet(p, goal, next, route, docs)
+    if (query.trim()) input.question += '\n现场追问 ' + query.trim().slice(0, 400)
+    const { study } = await api<{ study: Study }>('ai', {
       ...config,
       action: 'review',
       task: 'pilot',
-      ...packet(p, goal, next, route, docs),
+      ...input,
     })
-    const selection = proposal(response.study, next, route)
+    const selection = proposal(study, next, route)
+    if (selection !== idx) type('')
     choose(selection)
-    show(response.study)
+    hold(route.state === 'ready' && selection === undefined)
+    ask('')
+    const item: Investigation = {
+      question: input.question,
+      study,
+      model: caption(config),
+      steps: p.steps.map((t) => t.id),
+      when: new Date().toISOString(),
+      recordCount: p.history.length - saved + next.length,
+      evidence: input.evidence.map((e) => ({ ...e, group: e.id.startsWith('S') ? '候选测点' : '联动依据' })),
+    }
+    saveIdeas([item, ...analyses].slice(0, 30))
+  }
+  async function secondOpinion() {
+    if (!recent || !insight) return
+    const { study } = await api<{ study: Study }>('ai', {
+      ...critic,
+      action: 'review',
+      task: 'critique',
+      question: recent.question + '\n独立寻找反例。至少引用最新测量，不要改变路线。',
+      prior: JSON.stringify(insight).slice(0, 5900),
+      evidence: recent.evidence.map(({ id, text }) => ({ id, text })),
+    })
+    if (!study.claims.some((c) => c.refs.includes('E' + history.length)))
+      throw Error('复核意见未引用最新测量。')
+    saveIdeas([
+      { ...recent, review: { study, model: caption(critic), when: new Date().toISOString() } },
+      ...analyses.slice(1),
+    ])
   }
   function take() {
     void act(live ? (preview ? '仪器采集中' : '准备预览') : '记录中', async () => {
@@ -180,7 +252,7 @@ export function Pilot({ p, config, lock, link, save }: Props) {
       const next = [...history, sample]
       setHistory(next)
       reset()
-      show(undefined)
+      hold(false)
       choose(undefined)
       if (auto && count < 8 && ready) {
         account(count + 1)
@@ -193,14 +265,12 @@ export function Pilot({ p, config, lock, link, save }: Props) {
     save(
       history.slice(saved).map((t) => ({
         ...t.entry,
-        setup:
-          [t.job, ...t.readings.slice(1).map((r) => r.model + ' ' + r.label + ' ' + r.value + ' ' + r.unit)]
-            .filter(Boolean)
-            .join(' · ') || undefined,
+        setup: explainResult(t),
       })),
       goal,
-      done ? proof.trim() : '',
-      p.history.length - saved
+      done || accepted ? proof.trim() : '',
+      p.history.length - saved,
+      analyses
     )
     setSaved(history.length)
     if (done) accept(true)
@@ -214,7 +284,9 @@ export function Pilot({ p, config, lock, link, save }: Props) {
     follow(false)
     inject(false)
     reset()
-    show(undefined)
+    hold(false)
+    saveIdeas([])
+    ask('')
     choose(undefined)
   }
   const select = (role: 'meter' | 'source' | 'scope', kind: string, optional = false) => {
@@ -269,7 +341,19 @@ export function Pilot({ p, config, lock, link, save }: Props) {
           <SlidersHorizontal size={16} />
           本轮设置
         </button>
-        <button disabled={!!pending || saved === history.length} onClick={() => archive()}>
+        <button
+          disabled={
+            !!pending ||
+            (saved === history.length &&
+              !analyses.some(
+                (a) =>
+                  !(p.investigations || []).some(
+                    (x) => x.when === a.when && x.review?.when === a.review?.when
+                  )
+              ))
+          }
+          onClick={() => archive()}
+        >
           <Save size={16} />
           保存读数
         </button>
@@ -433,7 +517,11 @@ export function Pilot({ p, config, lock, link, save }: Props) {
         </div>
         <div className="pAction">
           <small>
-            {s ? '步骤 ' + (idx + 1) + '　/　' + s.group : route.state === 'hold' ? '暂停测试' : '功能验收'}
+            {s
+              ? '步骤 ' + ((idx ?? 0) + 1) + '　/　' + s.group
+              : route.state === 'hold'
+                ? '暂停测试'
+                : '功能验收'}
           </small>
           <h2>
             {s
@@ -582,6 +670,19 @@ export function Pilot({ p, config, lock, link, save }: Props) {
           ) : (
             <>
               <TriangleAlert color="var(--warn)" />
+              {withheld && base.state === 'ready' && (
+                <button
+                  className="secondary"
+                  disabled={!!pending}
+                  onClick={() => {
+                    hold(false)
+                    choose(undefined)
+                    reset()
+                  }}
+                >
+                  已核对，恢复本机路线
+                </button>
+              )}
               <p>{prev?.entry.step.troubleshoot}</p>
               <button disabled={!!pending} className="link" onClick={() => link('edit')}>
                 检查测试项
@@ -612,7 +713,7 @@ export function Pilot({ p, config, lock, link, save }: Props) {
               <>
                 <p>{insight.summary}</p>
                 <details>
-                  <summary>查看依据</summary>
+                  <summary>查看依据 · {recent?.model}</summary>
                   {insight.claims.map((c, i) => (
                     <p key={i}>
                       <b>
@@ -623,6 +724,17 @@ export function Pilot({ p, config, lock, link, save }: Props) {
                     </p>
                   ))}
                   <p>{insight.missing.join(' · ')}</p>
+                  {recent?.evidence
+                    .filter(
+                      (e) =>
+                        insight.claims.some((c) => c.refs.includes(e.id)) ||
+                        recent.review?.study.claims.some((c) => c.refs.includes(e.id))
+                    )
+                    .map((e) => (
+                      <p key={e.id}>
+                        <b>{e.id}</b> {e.text}
+                      </p>
+                    ))}
                 </details>
               </>
             ) : (
@@ -633,6 +745,49 @@ export function Pilot({ p, config, lock, link, save }: Props) {
                     ? '按需发送测点与读数给 ' + config.model
                     : '本机按判据推进'}
               </small>
+            )}
+            {recent?.review && (
+              <details open>
+                <summary>交叉复核 · {recent.review.model}</summary>
+                <p>{recent.review.study.summary}</p>
+                {recent.review.study.claims.map((c, i) => (
+                  <p key={i}>
+                    {c.title} · {c.why} {c.refs.join(' ')}
+                  </p>
+                ))}
+              </details>
+            )}
+            {ready && !!history.length && (
+              <details>
+                <summary>追问与复核</summary>
+                <label>
+                  补充现场现象
+                  <input
+                    placeholder="例如，冷启动时才偏低"
+                    maxLength={400}
+                    value={question}
+                    onChange={(e) => ask(e.target.value)}
+                  />
+                </label>
+                <div className="flowBar">
+                  <button
+                    disabled={!!pending || !question.trim()}
+                    className="link"
+                    onClick={() => void act('追问中', () => review(history, question))}
+                  >
+                    发送追问
+                  </button>
+                  {insight && (
+                    <button
+                      className="link"
+                      disabled={!!pending}
+                      onClick={() => void act('交叉复核中', secondOpinion)}
+                    >
+                      发送原依据与意见给 {caption(critic)} 复核
+                    </button>
+                  )}
+                </div>
+              </details>
             )}
           </div>
         </div>

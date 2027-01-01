@@ -1,3 +1,4 @@
+import { DailyBudget } from './Budget'
 import { useState, useEffect } from 'react'
 import { ChartNoAxesCombined, ArrowUpRight } from 'lucide-react'
 import { usageWindow, logs, rates, storeRate, totals, usageId, cost, type Rate, type Log } from './usage'
@@ -113,8 +114,18 @@ function csv(rows: Log[], prices: Record<string, Rate>) {
     ]),
   ])
 }
-export function Usage({ settings, roster }: { settings: () => void; roster: () => void }) {
-  const rows = useLogs(),
+export function Usage({
+  settings,
+  roster,
+  project,
+}: {
+  project: string
+  settings: () => void
+  roster: () => void
+}) {
+  const all = useLogs(),
+    [current, scope] = useState(false),
+    rows = current ? all.filter((r) => r.project === project) : all,
     [days, period] = useState(7),
     [name, pick] = useState(''),
     [task, choose] = useState(''),
@@ -144,6 +155,19 @@ export function Usage({ settings, roster }: { settings: () => void; roster: () =
           ))}
         </div>
         <select
+          style={{ width: 'auto' }}
+          aria-label="工程范围"
+          value={current ? 'this' : 'all'}
+          onChange={(e) => {
+            scope(e.target.value === 'this')
+            pick('')
+            choose('')
+          }}
+        >
+          <option value="all">全部工程</option>
+          <option value="this">当前工程</option>
+        </select>
+        <select
           style={{ width: 'auto', maxWidth: '100%' }}
           aria-label="筛选任务"
           value={task}
@@ -169,6 +193,7 @@ export function Usage({ settings, roster }: { settings: () => void; roster: () =
           模型分工 →
         </button>
       </div>
+      <DailyBudget rows={all} prices={price} />
       <div className="kpis">
         {[
           ['请求次数', t.n + '', t.errors + ' 次失败'],

@@ -202,8 +202,9 @@ export function demoReadings(s: Step, fault: boolean) {
   return a
 }
 export function packet(p: Project, goal: string, history: Turn[], route: Route, docs: boolean) {
+  const steps = routed(p)
   const candidates = route.allowed.map((i) => {
-    const s = routed(p)[i]
+    const s = steps[i]
     return {
       id: 'S' + (i + 1),
       text: [
@@ -213,6 +214,7 @@ export function packet(p: Project, goal: string, history: Turn[], route: Route, 
         measures[s.quantity].label,
         limits(s),
         s.basis || '缺少依据',
+        history.at(-1)?.entry.step.id === s.id ? '可选复测，仅当读数矛盾或不稳定时使用' : '',
         '前置 ' + (s.next || '无'),
         s.note,
       ]
@@ -257,7 +259,11 @@ export function packet(p: Project, goal: string, history: Turn[], route: Route, 
     text: ('已确认依赖 ' + l.from + ' → ' + l.ref + ' → ' + l.to).slice(0, 600),
   }))
   const extra = docs
-    ? collect(p, goal, p.mode)
+    ? collect(
+        p,
+        [goal, history.at(-1)?.entry.step.point.net, history.at(-1)?.entry.step.point.ref].join(' '),
+        history.at(-1)?.entry.mode || p.mode
+      )
         .filter((e) => ['资料摘录', '器件'].includes(e.group))
         .slice(0, 10)
         .map((e, i) => ({ id: 'E' + (6000 + i), text: e.group + ' · ' + e.text }))
@@ -278,6 +284,7 @@ export function packet(p: Project, goal: string, history: Turn[], route: Route, 
 export function proposal(study: Study, history: Turn[], route: Route) {
   if (!study.claims.some((c) => c.refs.includes('E' + history.length)))
     throw Error('意见未引用最新测量。已保留本机判断。')
+  if (study.order.length > 1) throw Error('一次只能选择一项测量，请重新研判。')
   const id = study.order[0]
   if (!id) return undefined
   const i = Number(id.slice(1)) - 1
@@ -285,3 +292,42 @@ export function proposal(study: Study, history: Turn[], route: Route) {
   return i
 }
 import { collect } from './reasoning'
+export function choices(p: Project, route: Route, turns: Turn[]) {
+  const prev = turns.at(-1)?.entry
+  if (
+    !prev ||
+    route.state !== 'ready' ||
+    prev.verdict !== '通过' ||
+    prev.step.quantity === 'resistance' ||
+    turns.some((t) => t.entry.verdict !== '通过')
+  )
+    return route
+  const at = p.steps.findIndex((s) => s.id === prev.step.id)
+  if (at < 0 || turns.filter((t) => t.entry.step.id === prev.step.id).length !== 1) return route
+  return { ...route, allowed: [...route.allowed, at] }
+}
+export function explainResult(t: Turn) {
+  return (
+    [
+      t.job,
+      t.parallel ? '软件并发，非硬件同步' : '',
+      ...t.readings
+        .slice(1)
+        .map(
+          (r) =>
+            r.model +
+            (r.channel ? ' CH' + r.channel : '') +
+            ' ' +
+            r.label +
+            ' ' +
+            r.value +
+            ' ' +
+            r.unit +
+            ' · ' +
+            new Date(r.at).toISOString()
+        ),
+    ]
+      .filter(Boolean)
+      .join(' / ') || undefined
+  )
+}

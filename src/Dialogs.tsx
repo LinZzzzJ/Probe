@@ -885,6 +885,7 @@ export function Report({ session, go }: { session: Project; go: (i: number) => v
                 {r.step.point.ref} · {sources[r.mode]} · {r.device} ·{' '}
                 {new Date(r.when).toLocaleString('zh-CN', { hour12: false })}
               </small>
+              {r.setup && <small style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{r.setup}</small>}
             </div>
             <strong>
               {pretty(r.value)} {units(r.step)}

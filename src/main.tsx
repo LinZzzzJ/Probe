@@ -97,6 +97,7 @@ import { Memory } from './Memory'
 import { assigned } from './profiles'
 import { Roster } from './Roster'
 import { Bench } from './Bench'
+import { selectProject } from './usage'
 import { Pilot } from './Pilot'
 type Panel =
   | 'home'
@@ -383,6 +384,7 @@ function Workbench({
     [en, language] = useState(readPreference('language') === 'en'),
     [recorded, markRecorded] = useState(false),
     [tick, time] = useState(0)
+  useEffect(() => selectProject(p.id), [p.id])
   const coachModel = assigned('coach', config)
   const follow = useFollowing(p, coachModel, store)
   const [draft, setDraft] = useState<{ id: string; goal: string }>()
@@ -837,7 +839,7 @@ function Workbench({
         }}
       />
     ),
-    usage: () => <Usage roster={() => open('roster')} settings={() => open('settings')} />,
+    usage: () => <Usage project={p.id} roster={() => open('roster')} settings={() => open('settings')} />,
     atlas: () => (
       <Atlas
         p={p}
@@ -899,14 +901,19 @@ function Workbench({
       <Pilot
         p={p}
         config={assigned('pilot', config, assigned('bench', config))}
+        critic={assigned('critique', config, assigned('pilot', config, assigned('bench', config)))}
         lock={wait}
         link={open}
-        save={(entries, goal, proof, start) => {
+        save={(entries, goal, proof, start, analyses) => {
           const history = [...p.history, ...entries]
           store({
             ...p,
             history,
             pending: undefined,
+            investigations: [
+              ...analyses,
+              ...(p.investigations || []).filter((x) => !analyses.some((a) => a.when === x.when)),
+            ].slice(0, 30),
             mission: {
               start,
               end: history.length,

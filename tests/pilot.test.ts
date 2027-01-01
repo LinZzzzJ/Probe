@@ -68,3 +68,21 @@ test('partial, demo and mismatched readings never become live samples', () => {
   b.job.events = []
   assert.throws(() => readings(b, p.steps[1]))
 })
+
+import { choices, explainResult } from '../src/pilot'
+test('AI can ask for one repeat but cannot reopen an upstream fault or power-off check', () => {
+  const h = [sample(0)],
+    next = () => choices(p, paths(p, '', h), h)
+  assert.deepEqual(next().allowed, [1])
+  h.push(sample(1))
+  assert.deepEqual(next().allowed, [2, 1])
+  const setup = explainResult(h[1])!
+  assert.match(setup, /DP832 CH1/)
+  assert.match(setup, /DS1054Z CH1/)
+  h.push(sample(1))
+  assert.deepEqual(next().allowed, [2])
+  h.push(sample(2, true))
+  assert.deepEqual(next().allowed, [1])
+  h.push(sample(1))
+  assert.deepEqual(next().allowed, [2])
+})

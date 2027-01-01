@@ -1,6 +1,12 @@
 import type { ApiConfig } from './model'
 export type Count = { input: number; output: number; cached: number; creation: number }
+let activeProject: string | undefined
+export const currentProject = () => activeProject
+export function selectProject(id: string) {
+  activeProject = id
+}
 export type Log = {
+  project?: string
   when: number
   ms: number
   ok: boolean
@@ -82,9 +88,12 @@ export function logRow(request: object, ms: number, ok: boolean, usage: unknown)
     usage: count(usage),
   }
 }
-export function track(request: object, ms: number, ok: boolean, usage: unknown) {
+export function track(request: object, ms: number, ok: boolean, usage: unknown, project?: string) {
   try {
-    localStorage.setItem(key, JSON.stringify([logRow(request, ms, ok, usage), ...logs()].slice(0, 2000)))
+    localStorage.setItem(
+      key,
+      JSON.stringify([{ ...logRow(request, ms, ok, usage), project }, ...logs()].slice(0, 2000))
+    )
     window.dispatchEvent(new Event('probe-usage'))
   } catch {}
 }
