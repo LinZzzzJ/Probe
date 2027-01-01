@@ -3,12 +3,14 @@ import QtQuick3D
 
 Rectangle {
     id: root
+    property bool night: true
     gradient: Gradient {
         GradientStop { position: 0; color: "#344558" }
         GradientStop { position: 1; color: "#0d1016" }
     }
 
     View3D {
+        id: scene
         anchors.fill: parent
         environment: SceneEnvironment {
             backgroundMode: SceneEnvironment.Transparent
@@ -32,6 +34,18 @@ Rectangle {
                 from: -60; to: 0; duration: 650
                 easing.type: Easing.OutCubic
             }
+        }
+    }
+    Glass {
+        scene: scene
+        dark: root.night
+        width: 196; height: 48
+        x: (parent.width - width)/2; y: 24
+        Action {
+            anchors.centerIn: parent
+            label: "Probe  ·  空间视图"
+            ink: root.night ? "white" : "black"
+            onInvoked: root.night = !root.night
         }
     }
     Text {
