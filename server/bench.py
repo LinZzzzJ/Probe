@@ -217,6 +217,18 @@ def request(data):
         if not isinstance(data.get(field), dict):
             raise ValueError("缺少实验文件或方案。")
         return offline({"action": action, field: data[field]})
+    if action == "diagnose":
+        slots = data.get("slots")
+        if not isinstance(slots, list) or len(slots)>32 or not all(isinstance(s,dict) for s in slots):
+            raise ValueError("请检查设备列表。")
+        return offline({"action":"diagnose","slots":slots})
+    if action == "ports" and data.get("confirmed") is True:
+        if not instruments._BUSY.acquire(blocking=False):
+            raise ValueError("请先结束采集。")
+        try:
+            return offline({"action":"ports"})
+        finally:
+            instruments._BUSY.release()
     if action == "catalog":
         return offline({"action": "catalog"})
     if action == "preview":

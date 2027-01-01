@@ -46,3 +46,11 @@ class UpdateTest(TestCase):
                 self.assertEqual(path.read_bytes(), b'zip')
                 with self.assertRaises(ValueError):
                     updates.check(self.download, '1.2.3')
+
+    def test_new_lineage_has_its_own_stable_release(self):
+        item = dict(self.asset, name=self.name.replace("10.0.0","1.0.0"),
+                    browser_download_url=self.asset["browser_download_url"].replace("10.0.0","1.0.0").replace("v1.0.0/","v1.0.0-ga/"))
+        for tag, newer in (("v1.0.0", False), ("v1.0.0-ga",True)):
+            response = json.dumps(dict(tag_name=tag,assets=[item]))
+            with patch.object(updates,"fetch",return_value=response):
+                self.assertEqual(updates.check({"action":"check"},"0.5.1")["newer"],newer)

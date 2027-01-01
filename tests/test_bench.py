@@ -31,3 +31,13 @@ class CatalogTest(TestCase):
         self.assertLess(
             next(o for o in devices["DP831"]["ops"] if o["key"] == "set_voltage")["limits"][2][0], 0
         )
+
+    @skipUnless(os.getenv('PROBE_TEST_OPENEXP'), 'requires local openEXP')
+    def test_diagnose_rejects_duplicate_addresses_without_io(self):
+        s=dict(model='DM3068',address='USB0::0x0001::0x0001::offline::INSTR')
+        result = bench.request(dict(action='diagnose',slots=[s,s,dict(model='DM3068',address='')]))
+        self.assertIn('重复',result['issues'][0])
+        self.assertEqual(result['issues'][1],result['issues'][0])
+        self.assertTrue(result['issues'][2])
+        with self.assertRaises(ValueError):
+            bench.request(dict(action='ports'))

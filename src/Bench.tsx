@@ -28,6 +28,7 @@ import './bench.css'
 import { BenchRun } from './BenchRun'
 import { append, examplePlan, resultLabel, type Latest, type Preview } from './benchPlan'
 import { api } from './model'
+import { BenchCheck } from './BenchCheck'
 import { BenchFiles } from './BenchFiles'
 import { Gauge, FolderOpen, ArrowRight, PlusCircle, FlaskConical, Sparkles } from 'lucide-react'
 import { Workflow } from 'lucide-react'
@@ -93,6 +94,7 @@ export function Face({ driver: d }: { driver: Driver }) {
 import type { Mentor } from './BenchAI'
 type Props = { mentor: Mentor; locked: (b: boolean) => void; settings: () => void; wave: () => void }
 export function Bench({ mentor, settings, wave, locked }: Props) {
+  const [diagnose, consult] = useState(false)
   const [home, start] = useState(true),
     [files, manage] = useState(false),
     [last, finish] = useState<Latest>(),
@@ -101,6 +103,7 @@ export function Bench({ mentor, settings, wave, locked }: Props) {
   const [identity, query] = useState<{ plan: Rack; preview: Preview }>()
   function navigate(dest: 'overview' | 'library' | 'rack' | 'flow' | 'files' | 'ai' | 'result') {
     query(undefined)
+    consult(false)
     start(dest === 'overview')
     manage(dest === 'files')
     ask(dest === 'ai')
@@ -266,6 +269,17 @@ export function Bench({ mentor, settings, wave, locked }: Props) {
           <Cable />
           {error ? '请检查本机 openEXP 配置。仍可手动录入或导入波形。' : '读取本机 openEXP 设备库…'}
         </div>
+      ) : diagnose ? (
+        <BenchCheck
+          slots={slots}
+          devices={devices}
+          back={() => navigate('overview')}
+          lock={lock}
+          focus={(s) => {
+            navigate('rack')
+            focus(s)
+          }}
+        />
       ) : files ? (
         <BenchFiles
           drivers={devices}
@@ -329,6 +343,10 @@ export function Bench({ mentor, settings, wave, locked }: Props) {
           <div className="between">
             <div className="flowBar">
               <h3>{slots.length ? '仪器与读数' : '示例仪器'}</h3>
+              <button className="link" onClick={() => consult(true)}>
+                <Cable size={15} />
+                连接诊断
+              </button>
               {!!slots.length && slots.length < 32 && (
                 <button className="link" onClick={() => navigate('library')}>
                   <PlusCircle size={15} />

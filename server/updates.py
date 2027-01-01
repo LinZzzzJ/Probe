@@ -49,17 +49,18 @@ def check(payload, current):
         meta = json.loads(fetch(LATEST, 1024 * 1024))
         if meta.get("draft") or meta.get("prerelease") or not meta["tag_name"].startswith("v"):
             raise ValueError("没有稳定版本。")
-        latest = meta["tag_name"][1:]
+        tag = meta["tag_name"]
+        latest = "1.0.0" if tag == "v1.0.0-ga" else tag[1:]
         current_core, _, preview = current.partition("-")
         # 1.0.0 to 4.0.1 were historical numbering. Never suggest downgrading to one of them.
         new, installed = version(latest), version(current_core)
-        historical = (1, 0, 0) <= new <= (4, 0, 1) and int(meta.get("id", 0)) <= 506159216
+        historical = tag != "v1.0.0-ga" and (1, 0, 0) <= new <= (4, 0, 1) and int(meta.get("id", 0)) <= 506159216
         newer = not historical and (new > installed or (bool(preview) and new == installed))
         result = {"version": latest, "newer": newer}
         if not newer and action == "check":
             return result
         name = f"Probe-{latest}-windows-x64.zip"
-        url = f"https://github.com/{REPO}/releases/download/v{latest}/{name}"
+        url = f"https://github.com/{REPO}/releases/download/{tag}/{name}"
         asset = next((x for x in meta["assets"] if x.get("name") == name), {})
         digest = asset.get("digest") or ""
         size = asset.get("size", 0)

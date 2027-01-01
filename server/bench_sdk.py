@@ -172,7 +172,57 @@ def dependencies():
     }
 
 
+def diagnose(slots):
+    from bench_plan import address
+    from detector_gui.resources import canonical
+    drivers = {d["model"]:d for d in catalog()["devices"]}
+    deps, result, owners = dependencies(), [], {}
+    for i, slot in enumerate(slots):
+        try:
+            d = drivers[slot["model"]]
+            addr = address(slot, d, False, i)
+            if addr:
+                key = canonical(addr)
+                owners.setdefault(key, []).append(i)
+            issues = {"VISA": "缺少 VISA 后端" if not deps["visa"] else "",
+                      "串口": "缺少 pyserial" if not deps["serial"] else ""}
+            result.append(issues.get(d["port"], ""))
+        except (ValueError, TypeError, KeyError, OverflowError) as exc:
+            result.append(str(exc)[:160] if isinstance(exc,ValueError) else "请核对型号与地址。")
+    for group in owners.values():
+        if len(group)>1:
+            for i in group:
+                result[i]="地址重复，请核对第 "+"、".join(str(j+1) for j in group)+" 台。"
+    return {"issues":result,"dependencies":deps}
+
+
+def ports():
+    import re
+    found, messages = [], []
+    try:
+        from serial.tools import list_ports
+        found.extend({"port":"串口","value":p.device} for p in list_ports.comports())
+    except (ImportError, OSError):
+        messages.append("无法枚举串口。")
+    try:
+        import pyvisa
+        manager = pyvisa.ResourceManager()
+        try:
+            for addr in manager.list_resources("USB?*::INSTR"):
+                if re.fullmatch(r"USB[0-9]*::[A-Za-z0-9_.:-]+::INSTR", addr, re.I):
+                    found.append({"port":"VISA","value":addr})
+        finally:
+            manager.close()
+    except (ImportError,OSError,RuntimeError,ValueError):
+        messages.append("USB VISA 枚举不可用，请检查本机驱动。")
+    return {"ports":found[:128],"messages":messages}
+
+
 def process(data):
+    if data["action"] == "diagnose":
+        return diagnose(data["slots"])
+    if data["action"] == "ports":
+        return ports()
     if data["action"] == "catalog":
         return dict(catalog(), dependencies=dependencies())
     if data["action"] in ("import", "export"):
