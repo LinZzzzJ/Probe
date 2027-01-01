@@ -1,7 +1,7 @@
 """Probe's isolated Qt Quick scene. No instrument, project DB or network access."""
 import argparse
 import json
-import os
+from base64 import b64decode
 from pathlib import Path
 import sys
 from threading import Thread
@@ -13,6 +13,7 @@ def run():
     parser = argparse.ArgumentParser()
     parser.add_argument("--pipe", action="store_true")
     parser.add_argument("--capture", type=Path)
+    parser.add_argument("--example", type=Path)
     args = parser.parse_args()
     if args.pipe and sys.stdin.buffer.readline().strip() != b"start":
         return 2
@@ -22,6 +23,10 @@ def run():
     from PySide6.QtCore import QObject, Signal, Slot, QUrl, QTimer, Property
     from PySide6.QtGui import QGuiApplication, QIcon
     from PySide6.QtQuick import QQuickView
+    from PySide6.QtQuick3D import QQuick3DTextureData
+    from PySide6.QtGui import QImage
+    sys.path.insert(0, str(HERE))
+    from mesh import PackageMesh
 
     class Session(QObject):
         arrived = Signal(str)
@@ -37,7 +42,18 @@ def run():
             if not line:
                 app.quit()
                 return
-            self.state.update(json.loads(line))
+            patch = json.loads(line)
+            if "top" in patch:
+                for side, (texture, geometry) in faces.items():
+                    face = patch.pop(side)
+                    image = QImage.fromData(b64decode(face["url"].split(",",1)[1]), "PNG")
+                    image = image.convertToFormat(QImage.Format.Format_RGBA8888).flipped()
+                    texture.setSize(image.size())
+                    texture.setFormat(QQuick3DTextureData.Format.RGBA8)
+                    texture.setTextureData(image.constBits().tobytes())
+                    geometry.rebuild(patch["w"], patch["h"], face["solids"])
+                self.state.clear()
+            self.state.update(patch)
             self.changed.emit()
 
         @Slot(str)
@@ -54,6 +70,14 @@ def run():
     session = Session()
     session.arrived.connect(session.receive)
     view = QQuickView()
+    faces = {}
+    for side in ("top","bottom"):
+        texture, geometry = QQuick3DTextureData(), PackageMesh()
+        faces[side] = texture, geometry
+        view.rootContext().setContextProperty(side+"Texture", texture)
+        view.rootContext().setContextProperty(side+"Parts", geometry)
+    if args.example:
+        session.receive(args.example.read_text(encoding="utf-8"))
     view.setTitle("Probe  ·  空间视图")
     view.setResizeMode(QQuickView.ResizeMode.SizeRootObjectToView)
     view.rootContext().setContextProperty("session", session)
