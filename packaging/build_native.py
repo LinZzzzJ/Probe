@@ -1,5 +1,7 @@
 """Build the two desktop applications with the Windows .NET Framework C# compiler."""
 from pathlib import Path
+import json
+import re
 import os
 import subprocess
 import sys
@@ -20,10 +22,21 @@ def build():
         sdk = ("Microsoft.Web.WebView2.Core.dll", "Microsoft.Web.WebView2.WinForms.dll")
         for name in ("Desktop.cs", "Installer.cs", "probe.ico", *sdk):
             (work / name).write_bytes((CACHE / name).read_bytes())
+        version = json.loads((CACHE / "package.json").read_bytes())["version"]
+        if not re.fullmatch(r"\d+\.\d+\.\d+", version, re.ASCII) or max(map(int, version.split("."))) > 65534:
+            raise SystemExit("Invalid Windows version")
+        info = ('using System.Reflection;\n'
+                '[assembly: AssemblyProduct("Probe")]\n'
+                f'[assembly: AssemblyInformationalVersion("{version}")]\n'
+                f'[assembly: AssemblyVersion("{version}.0")]\n'
+                f'[assembly: AssemblyFileVersion("{version}.0")]\n')
         flags = [compiler, "/nologo", "/codepage:65001", "/target:winexe", "/platform:x64", "/optimize+",
                  "/win32icon:probe.ico", "/r:System.Drawing.dll", "/r:System.Windows.Forms.dll"]
-        subprocess.run([*flags, *("/r:" + x for x in sdk), "/out:Probe.exe", "Desktop.cs"], cwd=work, check=True)
-        subprocess.run([*flags, "/out:Install.exe", "Installer.cs"], cwd=work, check=True)
+        for source, name, title, refs in (("Desktop.cs", "Probe.exe", "Probe", sdk),
+                                          ("Installer.cs", "Install.exe", "Probe Installer", ())):
+            (work / "Version.cs").write_text(info + f'[assembly: AssemblyTitle("{title}")]\n', encoding="utf-8")
+            subprocess.run([*flags, *("/r:" + x for x in refs), "/out:" + name, source, "Version.cs"],
+                           cwd=work, check=True)
         for name in ("Probe.exe", "Install.exe"):
             (CACHE / name).write_bytes((work / name).read_bytes())
             print(name, (CACHE / name).stat().st_size, "bytes")

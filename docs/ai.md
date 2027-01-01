@@ -16,7 +16,7 @@
 
 ## AI 用量
 
-在调试台底部点「AI 用量」按日期和模型查阅请求、延迟、Token、缓存和估算费用。测试、复核和失败请求也会计数。记录只反映当前入口最近 2000 次请求，未回传用量的请求不计入 Token 和估算。按服务主机、协议和模型配置每百万 Token 的输入输出美元单价。缓存按普通输入估算，改价后历史记录也会重算。导出 CSV 含主机名和模型名。协议字段参考 [OpenAI](https://developers.openai.com/api/reference/resources/chat) 与 [Anthropic](https://platform.claude.com/docs/en/api/messages/create)。
+在调试台底部点「AI 用量」按日期、任务和模型查阅请求、延迟、Token、缓存和估算费用。测试、复核和失败请求也会计数。记录只反映当前入口最近 2000 次请求，未回传用量的请求不计入 Token 和估算。按服务主机、协议和模型配置每百万 Token 的输入输出美元单价。缓存按普通输入估算，改价后历史记录也会重算。导出 CSV 含主机名和模型名。协议字段参考 [OpenAI](https://developers.openai.com/api/reference/resources/chat) 与 [Anthropic](https://platform.claude.com/docs/en/api/messages/create)。
 
 ## 实物照片
 

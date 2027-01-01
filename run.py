@@ -17,7 +17,7 @@ from urllib.parse import urlsplit, unquote
 from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parent
-VERSION = "4.0.0"
+VERSION = "4.0.1"
 STATIC = ROOT / 'dist'
 MAX = 48 * 1024 * 1024
 mimetypes.add_type("application/javascript", ".js")

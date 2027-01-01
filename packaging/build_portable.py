@@ -42,7 +42,7 @@ def webview(offline):
 
 
 def native_inputs():
-    return ("packaging/Desktop.cs", "packaging/Installer.cs", "public/probe.ico", "package.json")
+    return ("packaging/Desktop.cs", "packaging/Installer.cs", "packaging/build_native.py", "public/probe.ico", "package.json")
 
 
 def desktop(files, version, offline):

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { ChartNoAxesCombined, ArrowUpRight } from 'lucide-react'
-import { logs, rates, storeRate, totals, usageId, cost, type Rate, type Log } from './usage'
+import { usageWindow, logs, rates, storeRate, totals, usageId, cost, type Rate, type Log } from './usage'
 import { download } from './storage'
 import { tableCSV } from './reference'
 import './engineer.css'
@@ -117,13 +117,15 @@ export function Usage({ settings, roster }: { settings: () => void; roster: () =
   const rows = useLogs(),
     [days, period] = useState(7),
     [name, pick] = useState(''),
+    [task, choose] = useState(''),
     [price, update] = useState(rates),
     [limit, more] = useState(30)
   const models = [...new Set(rows.map(usageId))]
   const from = new Date()
   from.setHours(0, 0, 0, 0)
   from.setDate(from.getDate() - days + 1)
-  const chosen = rows.filter((x) => (!name || usageId(x) === name) && x.when >= +from)
+  const tasks = [...new Set(rows.map((x) => x.task))]
+  const chosen = usageWindow(rows, +from, name, task)
   const t = totals(chosen, price)
   const trend = Array.from({ length: days }, (_, i) => {
     const d = new Date(from)
@@ -141,7 +143,23 @@ export function Usage({ settings, roster }: { settings: () => void; roster: () =
             </button>
           ))}
         </div>
-        <select aria-label="筛选模型" value={name} onChange={(e) => pick(e.target.value)}>
+        <select
+          style={{ width: 'auto', maxWidth: '100%' }}
+          aria-label="筛选任务"
+          value={task}
+          onChange={(e) => choose(e.target.value)}
+        >
+          <option value="">全部任务</option>
+          {tasks.map((t) => (
+            <option key={t}>{t}</option>
+          ))}
+        </select>
+        <select
+          style={{ width: 'auto', maxWidth: 'min(245px,100%)' }}
+          aria-label="筛选模型"
+          value={name}
+          onChange={(e) => pick(e.target.value)}
+        >
           <option value="">全部模型</option>
           {models.map((n) => (
             <option key={n}>{n}</option>

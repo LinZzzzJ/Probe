@@ -14,8 +14,8 @@ export function useFollowing(p: Project, config: ApiConfig, update: Dispatch<Set
     set(undefined)
   }
   useEffect(() => {
-    if (state && !current) stop()
-  }, [state, current])
+    if (state && (!current || (!p.mission?.active && state.left > 0))) stop()
+  }, [state, current, p.mission?.active])
   function begin(m: Mission, enabled: boolean, answer?: Investigation) {
     serial.current++
     set(consent(p, m, config, enabled, answer))

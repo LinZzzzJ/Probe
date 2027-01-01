@@ -90,6 +90,9 @@ export const cost = (l: Log, price: Record<string, Rate>) => {
     r = price[usageId(l)]
   return u && r ? (u.input * r.input + u.output * r.output) / 1000000 : undefined
 }
+export function usageWindow(rows: Log[], since: number, model: string, task: string) {
+  return rows.filter((x) => x.when >= since && (!model || usageId(x) === model) && (!task || x.task === task))
+}
 export function totals(rows: Log[], price: Record<string, Rate>) {
   let input = 0,
     output = 0,
