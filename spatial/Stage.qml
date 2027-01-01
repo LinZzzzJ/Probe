@@ -16,6 +16,11 @@ Rectangle {
     property real turn: 11
     property real zoom: 1
     property bool clearView: false
+    readonly property string target: dataSet.point ? JSON.stringify(dataSet.point) : ""
+    onTargetChanged: {
+        reverse = dataSet.point?.side === "bottom"
+        reset()
+    }
     function reset() {
         turn = 11
         tilt = -32
@@ -63,8 +68,8 @@ Rectangle {
                 id: lens
                 z: 1500
                 clipFar: 5000
-                horizontalMagnification: Math.max(.001,Math.min((root.width - (root.clearView ? 95 : 510))/root.bw,
-                    (root.height - 228)/root.bh)) * root.zoom
+                horizontalMagnification: Math.max(.001,Math.min((root.width - (root.clearView ? 95 : 534))/(root.bw+root.bh*.19),
+                    (root.height - 210)/(root.bh + root.bw*.08))) * root.zoom
                 verticalMagnification: horizontalMagnification
                 Behavior on horizontalMagnification { enabled: root.motion; NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
             }
@@ -107,6 +112,46 @@ Rectangle {
             }
         }
     }
+    Repeater {
+        model: [root.dataSet.point,root.dataSet.ground]
+        Item {
+            id: marker
+            required property var modelData
+            required property int index
+            readonly property bool isBack: modelData?.side==="bottom"
+            readonly property vector3d pos: {
+                // mapTo... is imperative; track model, lens and viewport transforms explicitly.
+                const transform = carrier.sceneTransform
+                const size = viewport.width + viewport.height + lens.horizontalMagnification
+                if (!modelData) return Qt.vector3d(0,0,0)
+                return viewport.mapFrom3DScene(carrier.mapPositionToScene(Qt.vector3d(
+                    modelData.x-root.bw/2, root.bh/2-modelData.y, isBack ? -.83 : .83)))
+            }
+            visible: !!modelData && (isBack ? carrier.eulerRotation.y>91 : carrier.eulerRotation.y<89)
+            x: pos.x; y: pos.y
+            Rectangle {
+                x: -12; y: -12; width: 24; height: 24; radius: 12
+                color: marker.index ? "#222832" : "#d1322d"
+                border.color: "white"; border.width: 2
+                Rectangle { anchors.centerIn: parent; width: 7; height: 7; radius: 4; color: "white" }
+                Rectangle {
+                    anchors.centerIn: parent; width: 38; height: 38; radius: 19
+                    color: "transparent"; border.color: parent.color; border.width: 2
+                }
+            }
+            Rectangle {
+                width: Math.min(170,pin.implicitWidth+24); height: 30; radius: 15
+                x: -width/2; y: marker.index ? 22 : -52
+                color: marker.index ? "#222832" : "#bc2c28"
+                Text {
+                    id: pin; anchors.centerIn: parent; width: parent.width-20
+                    text: marker.modelData?.ref || ""; textFormat: Text.PlainText
+                    elide: Text.ElideRight; horizontalAlignment: Text.AlignHCenter
+                    color: "white"; font.pixelSize: 13; font.weight: Font.DemiBold
+                }
+            }
+        }
+    }
     DragHandler {
         id: drag
         target: null
@@ -119,6 +164,38 @@ Rectangle {
         target: null
         onWheel: e => root.zoom = Math.min(5, Math.max(.45,root.zoom * (e.angleDelta.y > 0 ? 1.12 : .89)))
     }
+    Shortcut { sequence: "F"; onActivated: root.clearView = !root.clearView }
+    Shortcut { sequence: "Escape"; onActivated: root.clearView ? root.clearView=false : session.request("return") }
+    Glass {
+        scene: space; dark: root.night; solid: !!root.dataSet.solid
+        width: Math.min(root.width-48, 590); height: 52
+        x: (parent.width-width)/2; y: 22
+        Text {
+            x: 22; width: parent.width-160; anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText; elide: Text.ElideRight; color: root.ink
+            text: root.dataSet.name || "Probe"; font.pixelSize: 17; font.weight: Font.DemiBold
+        }
+        Action {
+            x: parent.width-width-7; anchors.verticalCenter: parent.verticalCenter
+            ink: root.ink; label: "返回工作台"; motion: root.motion
+            onInvoked: session.request("return")
+        }
+    }
+    Panel {
+        state: root.dataSet; scene: space; dark: root.night; solid: !!root.dataSet.solid
+        ink: root.ink; sub: root.sub
+        x: root.clearView ? -width-12 : 18
+        y: (parent.height-height)/2
+        Behavior on x { enabled: root.motion; NumberAnimation { duration: 290; easing.type: Easing.OutCubic } }
+        onSelect: step => session.request("step:"+step)
+    }
+    Meter {
+        state: root.dataSet; scene: space; dark: root.night; solid: !!root.dataSet.solid
+        ink: root.ink; sub: root.sub
+        x: root.clearView ? parent.width+12 : parent.width-width-18
+        y: (parent.height-height)/2
+        Behavior on x { enabled: root.motion; NumberAnimation { duration: 290; easing.type: Easing.OutCubic } }
+    }
     Glass {
         scene: space; dark: root.night; solid: !!root.dataSet.solid
         width: tools.width+12; height: 48
@@ -126,11 +203,11 @@ Rectangle {
         Row {
             id: tools
             anchors.centerIn: parent
-            Action { label: "3D"; ink: root.ink; active: !root.flat; onInvoked: root.flat=false }
-            Action { label: "2D"; ink: root.ink; active: root.flat; onInvoked: root.flat=true }
-            Action { label: root.reverse ? "背面" : "正面"; ink: root.ink; onInvoked: root.reverse=!root.reverse }
-            Action { label: "复位"; ink: root.ink; onInvoked: root.reset() }
-            Action { label: root.clearView ? "显示面板" : "专注"; ink: root.ink; onInvoked: root.clearView=!root.clearView }
+            Action { motion: root.motion; label: "3D"; ink: root.ink; active: !root.flat; onInvoked: root.flat=false }
+            Action { motion: root.motion; label: "2D"; ink: root.ink; active: root.flat; onInvoked: root.flat=true }
+            Action { motion: root.motion; label: root.reverse ? "背面" : "正面"; ink: root.ink; onInvoked: root.reverse=!root.reverse }
+            Action { motion: root.motion; label: "复位"; ink: root.ink; onInvoked: root.reset() }
+            Action { motion: root.motion; label: root.clearView ? "显示面板" : "专注"; ink: root.ink; onInvoked: root.clearView=!root.clearView }
         }
     }
 }
