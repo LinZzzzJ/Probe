@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { demoSession, makeEntry, type DeviceConfig } from '../src/model'
-import { numberLabel, position, readingScale, recentValues, stats } from '../src/instrument'
+import { scaledLimits, numberLabel, position, readingScale, recentValues, stats } from '../src/instrument'
 
 test('tolerance marker covers equal limits, endpoints and overloads', () => {
   assert.deepEqual(
@@ -18,7 +18,11 @@ test('automatic units preserve Hz precision and do not rescale manual input', ()
   const s = demoSession().steps[4]
   const u = readingScale(s, false, 8000012)
   assert.equal(u.unit, 'MHz')
+  assert.equal(scaledLimits(s, false, 8000012), '7.9992 – 8.0008 MHz')
+  assert.equal(scaledLimits(s, true, 8000012), '7,999,200 – 8,000,800 Hz')
   assert.equal(numberLabel(8000012, u.scale, true), '8.000012')
+  assert.equal(numberLabel(8000010, u.scale, true), '8.000010')
+  assert.equal(numberLabel(8000000, u.scale, true), '8.000000')
   assert.equal(readingScale(s, true, 8000012).unit, 'Hz')
   assert.equal(numberLabel(1e-9, 1), '1.0000e-9')
 })

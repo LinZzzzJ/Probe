@@ -694,6 +694,20 @@ nav .active:hover,
   padding: 8px 12px;
   font-size: 13px;
 }
+.targetInfo {
+  display: grid;
+  gap: 8px;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.targetInfo h2 {
+  font-size: 21px;
+}
+@media (min-width: 681px) {
+  .layout:not(.hideGuide, .focus) .return {
+    display: none;
+  }
+}
 .layout.focus {
   display: block;
 }
@@ -709,6 +723,17 @@ nav .active:hover,
 .right {
   border-left: 1px solid var(--line);
   overflow: auto;
+}
+@media (min-width: 681px) {
+  .right .guide {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+  .right .actions {
+    flex: none;
+  }
 }
 .guide {
   padding: 31px var(--gap) 18px;
@@ -919,6 +944,7 @@ h1 {
 }
 .empty {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 15px;
   align-content: center;
 }
@@ -1261,6 +1287,32 @@ summary {
     padding-block: 8px;
   }
 }
+@media (min-width: 681px) and (max-height: 785px) {
+  .guide:has(.diagnosis) {
+    padding-block: 14px 6px;
+  }
+  .guide .alert.diagnosis {
+    padding: 8px 12px;
+    margin: 10px 0 0;
+  }
+  .guide .diagnosis strong {
+    margin-bottom: 2px;
+  }
+  .guide .diagnosis .checkActions button {
+    margin-top: 3px;
+    padding: 2px 0;
+  }
+  .guide .diagnosis ~ section {
+    margin-top: 8px;
+    padding-top: 6px;
+  }
+  .guide .diagnosis ~ section button {
+    padding-block: 6px;
+  }
+  .guide .diagnosis ~ .probes h3 {
+    display: none;
+  }
+}
 @media (max-height: 730px) {
   .item {
     height: 32px;
@@ -1402,7 +1454,6 @@ summary {
     padding: 0 8px;
   }
   .project,
-  .brand-mark,
   nav button:first-child {
     display: none;
   }
@@ -1507,6 +1558,19 @@ summary {
   }
   .network {
     inset: 56px 10px 12px;
+  }
+}
+@media (max-width: 355px) {
+  .brand-mark {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  main *,
+  main *::before,
+  main *::after {
+    transition: none !important;
+    animation: none !important;
   }
 }
 @media print {

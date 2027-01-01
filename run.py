@@ -105,7 +105,7 @@ class Handler(BaseHTTPRequestHandler):
             from server import instruments
             return self.reply(200, instruments.status())
         if path == "/api/health":
-            return self.reply(200, {"product": "Probe", "version":"1.6.0"})
+            return self.reply(200, {"product": "Probe", "version":"2.0.0"})
         if path == "/favicon.ico":
             path = "/probe.ico"
         if path == "/api/example":

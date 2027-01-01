@@ -1,0 +1,141 @@
+.bar .quickButton kbd {
+  font: 500 11px/17px var(--numbers);
+  border: 1px solid var(--stroke);
+  border-radius: 5px;
+  padding: 0 4px;
+}
+@media (max-width: 1180px) {
+  .quickButton kbd {
+    display: none;
+  }
+}
+dialog:has(.quickFind) {
+  width: min(550px, 94vw);
+  margin: max(12px, min(15dvh, 120px)) auto 0;
+  max-height: 84dvh;
+  overflow: hidden;
+  border-radius: 18px;
+}
+dialog:has(.quickFind) header {
+  position: absolute;
+  right: 12px;
+  top: 14px;
+  padding: 0;
+}
+dialog:has(.quickFind) h2 {
+  display: none;
+}
+dialog .body:has(.quickFind) {
+  padding: 0;
+}
+.query,
+.findTips,
+.matches [role='option'] {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+}
+.query {
+  height: 58px;
+  border-bottom: 1px solid var(--line);
+  padding: 0 52px 0 20px;
+  color: var(--blue);
+}
+.quickFind .query input {
+  background: none;
+  padding: 0;
+  font-size: 16px;
+  outline: none;
+  border: none;
+  border-radius: 0;
+  min-width: 0;
+  color: var(--ink);
+  box-shadow: none;
+  width: 100%;
+}
+.matches {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 7px;
+  max-height: min(410px, calc(84dvh - 103px));
+}
+.matches [role='option'] {
+  border-radius: 10px;
+  padding: 12px 13px;
+  cursor: pointer;
+  min-height: 45px;
+  font-size: 13px;
+}
+.matches b,
+.matches span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.matches b {
+  font-size: 14px;
+  color: var(--ink);
+  max-width: 50%;
+  flex-shrink: 0;
+}
+.matches small {
+  margin-left: auto;
+  flex: none;
+  font-size: 11px;
+}
+.matches [aria-selected='true'] {
+  background: var(--pale);
+}
+.matches [aria-selected='true'] :is(b, svg, small) {
+  color: var(--blue);
+}
+.findTips {
+  height: 40px;
+  padding: 0 18px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+}
+.findTips span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.findTips span:first-child {
+  margin-right: auto;
+}
+.quickFind p {
+  text-align: center;
+  padding: 18px 0 32px;
+}
+@media (max-width: 480px) {
+  .findTips span:not(:first-child) {
+    display: none;
+  }
+  .matches [role='option'] {
+    gap: 8px;
+    padding-inline: 9px;
+  }
+  .matches b {
+    max-width: 44%;
+  }
+  .query {
+    padding-left: 15px;
+    gap: 8px;
+  }
+  .quickFind .query input {
+    font-size: 14px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open]:has(.quickFind) {
+    animation: findReveal 0.16s ease-out;
+  }
+  @keyframes findReveal {
+    from {
+      opacity: 0;
+      transform: translateY(-8px) scale(0.99);
+    }
+  }
+}

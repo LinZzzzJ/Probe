@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, type ReactNode } from 'react'
+import { memo, useCallback, useState, useEffect, useMemo, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   Activity,
@@ -22,6 +22,7 @@ import {
   X,
   Target,
   PenLine,
+  Search,
 } from 'lucide-react'
 import type { Group } from 'three'
 import {
@@ -32,7 +33,6 @@ import {
   limits,
   makeEntry,
   units,
-  latest,
   allPoints,
   sources,
   pointName,
@@ -50,6 +50,9 @@ import {
 import { groupTitle, stepTitle, stepNote } from './labels'
 import { deviation, nextCheck, previousFault } from './diagnostics'
 import { Instrument } from './MeterPanel'
+import { scaledLimits } from './instrument'
+import { QuickFind } from './QuickFind'
+import { latestByStep, afterReading } from './workflow'
 import { AppearanceMenu } from './AppearanceMenu'
 import { launch } from './launch'
 import { Workspace } from './Workspace'
@@ -69,6 +72,7 @@ import { dispose } from './renderer'
 import './style.css'
 
 type Panel =
+  | 'search'
   | 'projects'
   | 'device'
   | 'settings'
@@ -83,6 +87,7 @@ type Panel =
   | 'point'
   | 'reset'
 const titles: Record<Panel, string> = {
+  search: '快速查找',
   projects: '工程管理',
   device: '仪器设置',
   settings: '模型设置',
@@ -121,9 +126,18 @@ function samples(base: number, tick: number) {
     return value
   })
 }
-function Sidebar({ p, open, go }: { p: Project; open: (x: Panel) => void; go: (i: number) => void }) {
+const Sidebar = memo(function Sidebar({
+  p,
+  open,
+  go,
+}: {
+  p: Project
+  open: (x: Panel) => void
+  go: (i: number) => void
+}) {
+  const latest = useMemo(() => latestByStep(p.history), [p.history])
   const n = p.steps.length,
-    completed = p.steps.filter((s) => latest(p.history, s)).length
+    completed = p.steps.filter((s) => latest.get(s.id)).length
   const [hide, toggle] = useState<string[]>([])
   useEffect(() => {
     toggle((h) => h.filter((g) => g !== p.steps[p.current]?.group))
@@ -160,7 +174,7 @@ function Sidebar({ p, open, go }: { p: Project; open: (x: Panel) => void; go: (i
             {!hide.includes(g) &&
               p.steps.map((s, i) => {
                 if (s.group !== g) return null
-                const done = latest(p.history, s),
+                const done = latest.get(s.id),
                   selected = i === p.current
                 const cls =
                   done?.verdict === '通过'
@@ -208,7 +222,7 @@ function Sidebar({ p, open, go }: { p: Project; open: (x: Panel) => void; go: (i
       </div>
     </aside>
   )
-}
+})
 function Workbench({
   initial,
   initialShell,
@@ -247,9 +261,14 @@ function Workbench({
     [toast, notify] = useState(warning)
   const [manual, type] = useState(''),
     [hardware, reading] = useState<number>(),
+    [recorded, markRecorded] = useState(false),
     [tick, time] = useState(0)
   const { steps, current, board, history } = p
   const s = steps[current] as Step | undefined
+  useEffect(() => {
+    document.querySelector('.right .guide')?.scrollTo(0, 0)
+    document.querySelector('.layout')?.scrollTo(0, 0)
+  }, [s, found, board])
   const demo = device.mode === 'demo',
     live = device.mode === 'openexp',
     fault = device.fault && s?.point.net === '3V3'
@@ -267,12 +286,26 @@ function Workbench({
         ? +manual
         : undefined
   const verdict = s && value !== undefined ? judge(s, value) : undefined
-  const last = s ? latest(history, s) : undefined
+  const results = useMemo(() => latestByStep(history), [history])
+  const last = s ? results.get(s.id) : undefined
+  const complete = useMemo(
+    () => steps.every((t, i) => i === current || results.has(t.id)),
+    [steps, current, results]
+  )
   useEffect(() => {
-    if (!demo || panel === 'ai') return
-    const timer = window.setInterval(() => time((n) => n + 1), 750)
-    return () => clearInterval(timer)
-  }, [demo, panel])
+    if (!demo || panel || found || s?.sample === undefined) return
+    let timer: number | undefined
+    function refresh() {
+      clearInterval(timer)
+      if (!document.hidden) timer = window.setInterval(() => time((n) => n + 1), 750)
+    }
+    refresh()
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [demo, panel, found, s])
   useEffect(() => {
     let active = true
     saved('保存中')
@@ -303,16 +336,45 @@ function Workbench({
   }, [toast])
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (e.key === 'Escape' && !panel) {
-        expand(false)
+      if (
+        panel ||
+        e.isComposing ||
+        e.defaultPrevented ||
+        document.getElementById('root')?.inert ||
+        document.querySelector('#themePicker:popover-open')
+      )
+        return
+      if (e.key === 'Escape') {
+        if (found) locate(undefined)
+        else if (left) toggleLeft(false)
+        else expand(false)
+        return
+      }
+      if (e.altKey || e.shiftKey) return
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        if (!e.repeat) open('search')
+        return
+      }
+      if (
+        e.repeat ||
+        e.ctrlKey ||
+        e.metaKey ||
+        (e.target instanceof HTMLElement &&
+          (e.target.isContentEditable || e.target.closest('input,select,textarea')))
+      )
+        return
+      if (e.key.toLowerCase() === 'f' && board.width > 0 && board.height > 0) {
+        e.preventDefault()
         toggleLeft(false)
-        locate(undefined)
+        expand((v) => !v)
       }
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
-  }, [panel])
+  }, [panel, board, found, left])
   function clear() {
+    markRecorded(false)
     reading(undefined)
     type('')
     fail('')
@@ -323,24 +385,49 @@ function Workbench({
       fail('')
     }
   }
-  function open(x: Panel) {
+  const open = useCallback((x: Panel) => {
     fail('')
     setPanel(x)
     toggleLeft(false)
-  }
-  function go(i: number) {
-    if (i < 0 || i >= steps.length) return
-    foldGuide(false)
-    notify('')
-    clear()
-    store({ ...p, current: i })
-    locate(undefined)
+  }, [])
+  const fromSidebar = useCallback(
+    (x: Panel) => {
+      if (x === 'new') selectPin(undefined)
+      open(x)
+    },
+    [open]
+  )
+  const go = useCallback(
+    (i: number) => {
+      if (i < 0 || i >= steps.length) return
+      foldGuide(false)
+      notify('')
+      if (i !== current) {
+        clear()
+        store({ ...p, current: i })
+      }
+      locate(undefined)
+      toggleLeft(false)
+      close()
+    },
+    [p, busy]
+  )
+  const pick = useCallback(
+    (pt: Point) => {
+      selectPin(pt)
+      open('point')
+    },
+    [open]
+  )
+  const onShell = useCallback(() => open('mechanical'), [open])
+  const toggleFocus = useCallback(() => {
     toggleLeft(false)
+    expand((v) => !v)
+  }, [])
+  function inspect(pt: Point) {
+    // Locating another part pauses recording. The current step retains its pending value.
+    locate(pt)
     close()
-  }
-  function pick(pt: Point) {
-    selectPin(pt)
-    open('point')
   }
   async function useProject(next: Project) {
     const loaded = await aligned(next.file, next.offset)
@@ -363,49 +450,38 @@ function Workbench({
     locate(undefined)
     close()
   }
-  function record() {
+  function record(review?: number) {
     if (!s || value === undefined || found || !valid || !allowed) return
     const entry = makeEntry(s, value, device.mode, measurementName(s, device))
     const entries = [...history, entry]
-    const next = steps.findIndex((t, i) => i > current && !latest(entries, t))
-    const missing = steps.findIndex((t) => !latest(entries, t))
-    const stay = entry.verdict === '异常'
-    const checkBack = steps.findIndex((t) => t.next === s.title && latest(entries, t)?.verdict === '异常')
-    const index = stay
-      ? current
-      : checkBack >= 0
-        ? checkBack
-        : next >= 0
-          ? next
-          : missing >= 0
-            ? missing
-            : current
+    const { index, report, returning } = afterReading(steps, current, history, entry, review)
     store({ ...p, current: index, history: entries })
     locate(undefined)
-    if (stay) {
-      if (live) reading(undefined)
-      notify('已记录异常')
+    if (entry.verdict === '异常') {
+      if (index === current) {
+        markRecorded(true)
+        if (live) reading(undefined)
+      } else clear()
+      close()
+      notify('已记录异常 · ' + s.point.ref)
       expand(false)
       foldGuide(false)
       return
     }
     clear()
-    if (missing < 0 && checkBack < 0) open('report')
+    if (report) open('report')
     else
       notify(
-        (checkBack >= 0 ? '请复测异常项 · ' : '') +
-          '已记录 ' +
-          s.title +
-          ' · ' +
-          pretty(value) +
-          ' ' +
-          units(s)
+        returning
+          ? '已记录 · 请复测 ' + steps[index].point.ref
+          : '已记录 ' + s.point.ref + ' · ' + pretty(value) + ' ' + units(s)
       )
   }
   async function measure() {
     if (!s || busy || found || !valid || !compatible(s, device)) return
     wait(true)
     fail('')
+    markRecorded(false)
     reading(undefined)
     try {
       const r = await api<{ value: number; quantity: string; unit: string; model: string; channel?: number }>(
@@ -438,15 +514,35 @@ function Workbench({
   const allowed = s && compatible(s, device)
   const scope = s && (requiresScope(s) || (live && device.kind === 'scope' && allowed))
   const pins = useMemo(() => allPoints(board), [board])
-  const valid =
-    !!s?.ground &&
-    s.ground.net !== s.point.net &&
-    pins.some((a) => samePoint(s.point, a)) &&
-    pins.some((a) => samePoint(s.ground!, a))
+  const valid = useMemo(
+    () =>
+      !!s?.ground &&
+      s.ground.net !== s.point.net &&
+      pins.some((a) => samePoint(s.point, a)) &&
+      pins.some((a) => samePoint(s.ground!, a)),
+    [s, pins]
+  )
   const previous = previousFault(s, last, device)
   const check = s && nextCheck(s, steps)
   const problem = verdict === '异常'
+  const saveBeforeCheck = problem && !recorded && valid && allowed
+  function reviewFault(index: number) {
+    if (saveBeforeCheck) record(index)
+    else go(index)
+  }
   const content: Partial<Record<Panel, () => ReactNode>> = {
+    search: () => (
+      <QuickFind
+        board={board}
+        steps={steps}
+        pins={pins}
+        choose={(target) => {
+          if (target.kind === 'command') open(target.panel)
+          else if (target.kind === 'step') go(target.index)
+          else inspect(target.point)
+        }}
+      />
+    ),
     projects: () => (
       <ImportDialog
         open={useProject}
@@ -455,16 +551,7 @@ function Workbench({
         reset={() => useProject(project(demoSession(), 'demo'))}
       />
     ),
-    explore: () => (
-      <Explore
-        board={board}
-        locate={(pt) => {
-          clear()
-          locate(pt)
-          close()
-        }}
-      />
-    ),
+    explore: () => <Explore board={board} locate={inspect} />,
     device: () => <DeviceDialog device={device} apply={applyDevice} showDemo={!!board.demo} />,
     mechanical: () => (
       <MechanicalDialog
@@ -494,7 +581,8 @@ function Workbench({
         reading={found ? undefined : (value ?? previous)}
         previous={value === undefined && previous !== undefined}
         check={check}
-        go={go}
+        saveBeforeCheck={saveBeforeCheck}
+        go={reviewFault}
         device={device}
       />
     ),
@@ -559,7 +647,7 @@ function Workbench({
             (t, i) =>
               samePoint(t.point, pin) && (
                 <button key={t.id} className="row" onClick={() => go(i)}>
-                  转到 {t.title}
+                  转到 {stepTitle(t)}
                   <ChevronRight size={16} />
                 </button>
               )
@@ -585,14 +673,7 @@ function Workbench({
                   ))}
           </div>
           <footer>
-            <button
-              className="secondary"
-              onClick={() => {
-                clear()
-                locate(pin)
-                close()
-              }}
-            >
+            <button className="secondary" onClick={() => inspect(pin)}>
               单独定位
             </button>
             {!board.demo && !pin.component && (
@@ -675,7 +756,10 @@ function Workbench({
       scope={!!scope}
       value={value}
       manual={manual}
-      type={type}
+      type={(v) => {
+        type(v)
+        markRecorded(false)
+      }}
       compact={focus}
       read={() => open('read')}
       details={() => open('details')}
@@ -691,7 +775,7 @@ function Workbench({
         ? '读取仪表'
         : problem
           ? '记录异常'
-          : current === steps.length - 1
+          : complete
             ? '记录并完成'
             : '记录并继续'}
       <ArrowRight size={17} />
@@ -755,6 +839,16 @@ function Workbench({
           </button>
         </nav>
         <div className="extra">
+          <button
+            className="quickButton"
+            title="快速查找 · Ctrl + K"
+            aria-label="快速查找"
+            aria-keyshortcuts="Control+k Meta+k"
+            onClick={() => open('search')}
+          >
+            <Search size={17} />
+            <kbd>Ctrl K</kbd>
+          </button>
           <button title="仪器设置" aria-label="仪器设置" onClick={() => open('device')}>
             <PlugZap size={17} />
             <span>仪器</span>
@@ -792,26 +886,16 @@ function Workbench({
         }
       >
         {left && <button className="scrim" aria-label="关闭流程" onClick={() => toggleLeft(false)} />}
-        <Sidebar
-          p={p}
-          open={(v) => {
-            if (v === 'new') selectPin(undefined)
-            open(v)
-          }}
-          go={go}
-        />
+        <Sidebar p={p} open={fromSidebar} go={go} />
         <div className="center">
           <Workspace
             board={board}
             step={s}
             onPick={pick}
             focus={focus}
-            toggle={() => {
-              toggleLeft(false)
-              expand(!focus)
-            }}
+            toggle={toggleFocus}
             shell={shell}
-            onShell={() => open('mechanical')}
+            onShell={onShell}
             find={found}
           />
           {found && (
@@ -825,8 +909,16 @@ function Workbench({
           {found ? (
             <div className="guide empty">
               <Target size={28} />
-              <h2>{pointName(found)}</h2>
-              <p>{found.component ? '器件中心' : '测点定位'} · 记录已暂停</p>
+              <div className="targetInfo">
+                <small>
+                  {found.component ? '器件中心' : '焊盘'} · {found.side === 'top' ? '正面' : '背面'}
+                </small>
+                <h2>{pointName(found)}</h2>
+                <p>
+                  X {found.x.toFixed(2)}　Y {found.y.toFixed(2)} mm
+                </p>
+                <small>记录已暂停</small>
+              </div>
               <button className="secondary" onClick={() => pick(found)}>
                 查看详情
               </button>
@@ -848,6 +940,29 @@ function Workbench({
                 </div>
                 {stepNote(s) && <p className="note">{stepNote(s)}</p>}
                 {!focus && meter}
+                {(problem || (value === undefined && previous !== undefined)) && (
+                  <div className="alert diagnosis">
+                    <strong>
+                      {value === undefined ? '上次记录 · ' : ''}
+                      {deviation(s, value ?? previous)}
+                    </strong>
+                    {s.sample !== undefined && s.point.net === '3V3'
+                      ? '检查 U2 输入，再核对使能和负载。'
+                      : s.troubleshoot || '核对接线、模式和判据。'}
+                    <div className="checkActions">
+                      {check && (
+                        <button title={check.title} onClick={() => reviewFault(check.index)}>
+                          {saveBeforeCheck ? '记录并回查' : '回查'} {check.point.ref}
+                          <ChevronRight size={13} />
+                        </button>
+                      )}
+                      <button onClick={() => open('ai')}>
+                        分析
+                        <ChevronRight size={13} />
+                      </button>
+                    </div>
+                  </div>
+                )}
                 <section className="spec">
                   <button title="仪器与模式" onClick={() => open('device')}>
                     <Gauge />
@@ -883,29 +998,6 @@ function Workbench({
                     请先指定参考地
                   </button>
                 )}
-                {(problem || (value === undefined && previous !== undefined)) && (
-                  <div className="alert diagnosis">
-                    <strong>
-                      {value === undefined ? '上次记录 · ' : ''}
-                      {deviation(s, value ?? previous)}
-                    </strong>
-                    {s.sample !== undefined && s.point.net === '3V3'
-                      ? '检查 U2 输入，再核对使能和负载。'
-                      : s.troubleshoot || '核对接线、模式和判据。'}
-                    <div className="checkActions">
-                      {check && (
-                        <button onClick={() => go(check.index)}>
-                          回查 {check.point.ref} · {check.title}
-                          <ChevronRight size={13} />
-                        </button>
-                      )}
-                      <button onClick={() => open('ai')}>
-                        分析
-                        <ChevronRight size={13} />
-                      </button>
-                    </div>
-                  </div>
-                )}
               </div>
               <section className="actions">
                 {primary}
@@ -940,7 +1032,8 @@ function Workbench({
               <Info size={15} />
             </button>
             <span>
-              {s.point.ref} → {s.ground?.ref ?? '未设参考端'} · {limits(s)}
+              {s.point.ref} → {s.ground?.ref ?? '未设参考端'} ·{' '}
+              {scaledLimits(s, device.mode === 'manual', value)}
             </span>
             {(!demo || s.quantity === 'resistance') && <small>{stepNote(s)}</small>}
           </div>

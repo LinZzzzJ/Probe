@@ -30,13 +30,13 @@ import {
   pretty,
   csv,
   type Session,
-  latest,
   measurementName,
   samePoint,
   componentLocation,
 } from './model'
 import { deviation, measurementContext, type nextCheck } from './diagnostics'
 import { stepTitle } from './labels'
+import { latestByStep } from './workflow'
 import './diagnostics.css'
 import { discard, download, parse, recent, type Project, type Alignment, centered } from './storage'
 
@@ -59,6 +59,7 @@ export function Dialog({
   useEffect(() => {
     const d = dialog.current!
     d.showModal()
+    d.querySelector<HTMLInputElement>('[role="combobox"]')?.focus()
     return () => d.close()
   }, [])
   return (
@@ -136,7 +137,7 @@ export function DeviceDialog({
               onChange={(e) => set({ ...d, fault: e.target.value === 'low' })}
             >
               <option value="normal">正常运行</option>
-              <option value="low">3.3V 输出偏低</option>
+              <option value="low">3.3 V 输出偏低</option>
             </select>
           </label>
         </>
@@ -218,6 +219,7 @@ export function AiDialog({
   device,
   previous = false,
   check,
+  saveBeforeCheck,
   go,
 }: {
   config: ApiConfig
@@ -227,6 +229,7 @@ export function AiDialog({
   reading?: number
   previous?: boolean
   check?: ReturnType<typeof nextCheck>
+  saveBeforeCheck?: boolean
   go?: (i: number) => void
   device: DeviceConfig
 }) {
@@ -274,7 +277,9 @@ export function AiDialog({
                 key={p}
                 disabled={busy}
                 className={a.provider === p ? 'chosen' : ''}
-                onClick={() => update({ provider: p, baseUrl: '', apiKey: '', model: '' })}
+                onClick={() => {
+                  if (a.provider !== p) update({ provider: p, baseUrl: '', apiKey: '', model: '' })
+                }}
               >
                 {p === 'openai' ? 'OpenAI 兼容' : 'Anthropic'}
               </button>
@@ -334,8 +339,8 @@ export function AiDialog({
               {offset && <b className="error">{offset}</b>}
               {offset && step.troubleshoot && <p>{step.troubleshoot}</p>}
               {offset && check && (
-                <button className="link" onClick={() => go?.(check.index)}>
-                  回查 {check.title} · {check.point.ref}
+                <button className="link" disabled={busy} onClick={() => go?.(check.index)}>
+                  {saveBeforeCheck ? '记录并回查' : '回查'} {check.title} · {check.point.ref}
                   <ChevronRight size={14} />
                 </button>
               )}
@@ -386,7 +391,11 @@ export function AiDialog({
                   <input
                     type="checkbox"
                     checked={share}
-                    onChange={(e) => include(e.target.checked)}
+                    onChange={(e) => {
+                      include(e.target.checked)
+                      show('')
+                      fail('')
+                    }}
                     disabled={busy}
                   />
                   附带本次测量摘要
@@ -789,11 +798,13 @@ export function Editor({
 }
 export function Report({ session, go }: { session: Session; go: (i: number) => void }) {
   const { history: h, steps, board } = session
-  const results = steps.map((t) => latest(h, t))
+  const recent = latestByStep(h)
+  const indices = new Map(steps.map((t, i) => [t.id, i]))
+  const results = steps.map((t) => recent.get(t.id))
   return (
     <>
       <h3>{board.name}</h3>
-      <p>{board.format} · 按最新读数统计，下方列出全部记录。</p>
+      <p>{board.format} · 每步取最新结果</p>
       <div className="summary">
         {['通过', '异常', '待确认', '未测'].map((label) => (
           <div key={label}>
@@ -807,12 +818,12 @@ export function Report({ session, go }: { session: Session; go: (i: number) => v
         {[...h].reverse().map((r, i) => (
           <button
             key={i}
-            disabled={!steps.some((s) => s.id === r.step.id)}
+            disabled={!indices.has(r.step.id)}
             className="row"
-            onClick={() => go(steps.findIndex((s) => s.id === r.step.id))}
+            onClick={() => go(indices.get(r.step.id)!)}
           >
             <div className="grow">
-              <b>{r.step.title}</b>
+              <b>{stepTitle(r.step)}</b>
               <small>
                 {r.step.point.ref} · {sources[r.mode]} · {r.device} ·{' '}
                 {new Date(r.when).toLocaleString('zh-CN', { hour12: false })}

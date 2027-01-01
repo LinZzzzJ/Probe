@@ -100,7 +100,7 @@ export function Instrument({
           />
         ) : (
           <strong
-            className={display.length > 7 ? 'smaller' : ''}
+            className={display.length > 8 ? 'smaller' : display.length === 8 ? 'smaller precise' : ''}
             title={value === undefined ? '等待读取' : pretty(value) + ' ' + units(step)}
           >
             {display}

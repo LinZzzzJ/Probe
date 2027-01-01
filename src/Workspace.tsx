@@ -1,4 +1,4 @@
-import { useState, useRef, useMemo, useSyncExternalStore, useLayoutEffect, useEffect } from 'react'
+import { memo, useState, useRef, useMemo, useSyncExternalStore, useLayoutEffect, useEffect } from 'react'
 import {
   Crosshair,
   Scan,
@@ -32,14 +32,18 @@ type Props = {
   find?: Point
 }
 type Marker = Point & { u: number; v: number; kind: 'sense' | 'ref' | 'find' }
-function Network({ board, step, pick }: { board: Board; step?: Step; pick: (p: Point) => void }) {
+function Network({ board, target, pick }: { board: Board; target?: Point; pick: (p: Point) => void }) {
   const [term, setTerm] = useState('')
   const q = term.toLowerCase()
+  const parts = useMemo(
+    () => new Map(board.components.filter((c) => c.schematic).map((c) => [c.ref, c])),
+    [board]
+  )
   const refs = board.schematic.refs.filter((c) =>
     (c.ref + ' ' + c.value + ' ' + c.sheet).toLowerCase().includes(q)
   )
-  const net = step?.point.net
-  const matched = allPoints(board).filter((p) => p.net === net)
+  const net = !target?.component ? target?.net : undefined
+  const matched = useMemo(() => (net ? allPoints(board).filter((p) => p.net === net) : []), [board, net])
   return (
     <div className="network">
       <h3>{net ? '网络连接 · ' + net : '原理图位号'}</h3>
@@ -54,14 +58,15 @@ function Network({ board, step, pick }: { board: Board; step?: Step; pick: (p: P
         </div>
       )}
       <p>
-        {board.schematic.matched} 个位号与 PCB 匹配 · 此网络共 {matched.length} 个焊盘（最多显示 240 个）
+        {board.schematic.matched} 个位号与 PCB 匹配
+        {net && ' · ' + matched.length + ' 个焊盘' + (matched.length > 240 ? '（显示前 240 个）' : '')}
       </p>
       {board.schematic.refs.length > 0 ? (
         <>
           <input placeholder="搜索位号、器件或图页" value={term} onChange={(e) => setTerm(e.target.value)} />
           <div className="rows">
             {refs.slice(0, 240).map((c, i) => {
-              const cp = board.components.find((k) => k.schematic && k.ref === c.ref)
+              const cp = parts.get(c.ref)
               return (
                 <button
                   className="row"
@@ -85,7 +90,16 @@ function Network({ board, step, pick }: { board: Board; step?: Step; pick: (p: P
 }
 
 const changeZoom = (v: View, z: number) => ({ ...v, zoom: Math.max(0.3, Math.min(z, 8)) })
-export function Workspace({ board, step, shell, onShell, onPick, focus, toggle, find }: Props) {
+export const Workspace = memo(function Workspace({
+  board,
+  step,
+  shell,
+  onShell,
+  onPick,
+  focus,
+  toggle,
+  find,
+}: Props) {
   const index = useMemo(() => inspectBoard(board), [board])
   const [hover, highlight] = useState<Hit>()
   const [layers, change] = useState(defaultLayers)
@@ -150,6 +164,7 @@ export function Workspace({ board, step, shell, onShell, onPick, focus, toggle, 
       add(step?.ground, 'ref')
     }
     setMarks(arr)
+    highlight(undefined)
   }, [board, view, size, step, find, shell, dark, layers, showShell])
   useEffect(() => {
     const arr = find ? [find] : [step?.point, step?.ground]
@@ -211,8 +226,10 @@ export function Workspace({ board, step, shell, onShell, onPick, focus, toggle, 
   useEffect(() => {
     if (find) setNet(false)
     highlight(undefined)
-    if (!target) set(defaultView())
-    else if (!w || !h) set(defaultView(target.side, flat))
+    if (!target) {
+      magnify(false)
+      set(defaultView())
+    } else if (!w || !h) set(defaultView(target.side, flat))
     else centerPoint(!!find)
     return cancel
   }, [target, board])
@@ -260,7 +277,10 @@ export function Workspace({ board, step, shell, onShell, onPick, focus, toggle, 
         onPointerMove={(e) => {
           const d = drag.current
           if (!d) {
-            if (e.pointerType !== 'touch') highlight(atPointer(e))
+            if (e.pointerType !== 'touch') {
+              const hit = atPointer(e)
+              if (hit?.part !== hover?.part || (!hit?.point.component && hit !== hover)) highlight(hit)
+            }
             return
           }
           const a = e.clientX - d.x,
@@ -325,7 +345,8 @@ export function Workspace({ board, step, shell, onShell, onPick, focus, toggle, 
               open={onShell}
             />
             <button
-              title={focus ? '退出专注 · Esc' : '专注模式'}
+              title={focus ? '退出专注 · Esc' : '专注模式 · F'}
+              aria-keyshortcuts="f"
               aria-label={focus ? '退出专注' : '专注模式'}
               onClick={toggle}
             >
@@ -335,7 +356,7 @@ export function Workspace({ board, step, shell, onShell, onPick, focus, toggle, 
         </>
       )}
       {net || !canRender ? (
-        <Network board={board} step={step} pick={onPick} />
+        <Network board={board} target={target} pick={onPick} />
       ) : (
         <>
           {hover && scene.current && (
@@ -477,4 +498,4 @@ export function Workspace({ board, step, shell, onShell, onPick, focus, toggle, 
       )}
     </section>
   )
-}
+})

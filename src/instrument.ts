@@ -30,12 +30,17 @@ export function readingScale(step: Step, manual: boolean, value?: number) {
   const scale = manual || unit === 'V' ? 1 : n >= 1e6 ? 1e6 : n >= 1e3 ? 1e3 : 1
   return { scale, unit: (scale === 1e6 ? 'M' : scale === 1000 ? 'k' : '') + unit }
 }
+export function scaledLimits(step: Step, manual: boolean, value?: number) {
+  if (!step.range) return '未设范围'
+  const { unit, scale } = readingScale(step, manual, value)
+  return step.range.map((n) => numberLabel(n, scale)).join(' – ') + ' ' + unit
+}
 export function numberLabel(raw: number, scale: number, simulation = false) {
   const n = raw / scale
   if (!Number.isFinite(n)) return '—'
   if ((n !== 0 && Math.abs(n) < 0.000001) || Math.abs(n) >= 1e8) return n.toExponential(4)
   return n.toLocaleString('en-US', {
-    minimumFractionDigits: simulation && Math.abs(n) < 100 ? 3 : 0,
+    minimumFractionDigits: simulation && Math.abs(n) < 100 ? (scale === 1e6 ? 6 : 3) : 0,
     maximumFractionDigits: simulation ? (scale === 1e6 ? 6 : 3) : 8,
   })
 }

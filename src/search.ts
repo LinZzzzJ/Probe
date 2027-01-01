@@ -1,0 +1,75 @@
+import { componentLocation, measures, pointName, type Board, type Point, type Step } from './model'
+import { stepTitle } from './labels'
+
+export type Destination =
+  | { kind: 'step'; index: number }
+  | { kind: 'pad' | 'part'; point: Point }
+  | {
+      kind: 'command'
+      panel: 'projects' | 'report' | 'explore' | 'device' | 'ai' | 'settings' | 'mechanical'
+    }
+export type Match = { title: string; note: string; target: Destination; keys: string[] }
+const clean = (text: string) => text.normalize('NFKC').toLowerCase().trim()
+
+function item(title: string, note: string, target: Destination, ...tags: string[]): Match {
+  return { title, note, target, keys: [title, ...tags, note].map(clean) }
+}
+
+export function buildIndex(board: Board, steps: Step[], pins: Point[]) {
+  const rows: Match[] = steps.map((s, index) =>
+    item(
+      stepTitle(s),
+      pointName(s.point),
+      { kind: 'step', index },
+      s.point.ref,
+      s.point.net,
+      s.title,
+      s.group,
+      measures[s.quantity].label
+    )
+  )
+  const actions: Match[] = [
+    item('导入工程', '切换工程', { kind: 'command', panel: 'projects' }, 'open', 'import'),
+    item('仪器设置', '选择读数来源', { kind: 'command', panel: 'device' }, 'openEXP', '手动', '模拟', '设备'),
+    item('调试报告', '记录与导出', { kind: 'command', panel: 'report' }, 'CSV', 'PDF'),
+    item('测量分析', '本地判定与模型建议', { kind: 'command', panel: 'ai' }, 'AI', '故障'),
+    item('电路浏览', '按模块查找', { kind: 'command', panel: 'explore' }, 'PCB'),
+    item('机械结构', '加载与对齐', { kind: 'command', panel: 'mechanical' }, 'STEP', 'STL'),
+    item('模型设置', '服务与密钥', { kind: 'command', panel: 'settings' }, 'API', 'AI'),
+  ]
+  rows.push(...actions)
+  const side = (pt: Point) => (pt.side === 'top' ? '正面' : '背面')
+  for (const p of pins) {
+    // The demo IC pin coordinates represent the package center, not real pads.
+    if (board.demo && p.ref.includes('.')) continue
+    rows.push(item(p.ref, p.net + ' · ' + side(p), { kind: 'pad', point: p }, p.net))
+  }
+  for (const c of board.components) {
+    if (c.pads.length === 1 && c.pads[0].net && /^TP|^TEST/i.test(c.ref)) continue
+    const point = componentLocation(c)
+    rows.push(
+      item(
+        c.ref,
+        [c.value, side(point)].filter(Boolean).join(' · '),
+        { kind: 'part', point },
+        c.value,
+        c.module
+      )
+    )
+  }
+  return { rows, actions }
+}
+export function findMatches(index: ReturnType<typeof buildIndex>, query: string, limit = 40) {
+  const q = clean(query)
+  if (!q) return index.actions
+  const terms = q.split(/\s+/)
+  // Bounded buckets keep even a common power net from crowding out exact hits.
+  const buckets: Match[][] = [[], [], [], []]
+  for (const row of index.rows) {
+    const keys = row.keys
+    if (!terms.every((term) => keys.some((k) => k.includes(term)))) continue
+    const score = terms.includes(keys[0]) ? 0 : keys.includes(q) ? 1 : keys[0].startsWith(q) ? 2 : 3
+    if (buckets[score].length < limit) buckets[score].push(row)
+  }
+  return buckets.flat().slice(0, limit)
+}

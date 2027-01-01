@@ -93,7 +93,14 @@ function drawSide(b: Board, side: Side, layers: BoardLayers) {
     group.rotation.y = Math.PI
     group.scale.x = -1
   }
-  return group
+  return {
+    group,
+    repaint(next: BoardLayers) {
+      // Silk and traces share one texture across the board and component tops.
+      tex.image = artwork(b, side, next).canvas
+      tex.needsUpdate = true
+    },
+  }
 }
 
 export function dispose(obj: T.Object3D) {
@@ -149,8 +156,13 @@ export function engine(host: HTMLDivElement, b: Board) {
   const textures: Partial<Record<Side, HTMLCanvasElement>> = {}
   const sky = new T.HemisphereLight(0xf2f7ff, 0xe6f2ff, 2.2)
   const light = new T.DirectionalLight(0xfffcf1, 2.2)
+  let faces: ReturnType<typeof drawSide>[] = []
+  function build(layers: BoardLayers) {
+    faces = [drawSide(b, 'top', layers), drawSide(b, 'bottom', layers)]
+    for (const face of faces) parent.add(face.group)
+  }
   if (render) {
-    parent.add(drawSide(b, 'top', defaultLayers), drawSide(b, 'bottom', defaultLayers))
+    build(defaultLayers)
     scene.add(parent)
     light.position.set(-50, -28, 84)
     scene.add(sky, light)
@@ -169,13 +181,18 @@ export function engine(host: HTMLDivElement, b: Board) {
   let activeLayers = defaultLayers
   function draw(view: View, model?: T.Group, dark = false, layers = defaultLayers) {
     if (activeLayers !== layers) {
-      if (shell) parent.remove(shell)
-      shell = undefined
-      dispose(parent)
-      parent.clear()
-      delete textures.top
-      delete textures.bottom
-      if (render) parent.add(drawSide(b, 'top', layers), drawSide(b, 'bottom', layers))
+      if (!render) {
+        delete textures.top
+        delete textures.bottom
+      } else if (layers.parts !== activeLayers.parts) {
+        for (const face of faces) {
+          parent.remove(face.group)
+          dispose(face.group)
+        }
+        build(layers)
+      } else {
+        for (const face of faces) face.repaint(layers)
+      }
       activeLayers = layers
     }
     sky.intensity = dark ? 1.55 : 2.2
