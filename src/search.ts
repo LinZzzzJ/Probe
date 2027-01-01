@@ -8,6 +8,7 @@ export type Destination =
       kind: 'command'
       panel:
         | 'home'
+        | 'research'
         | 'topology'
         | 'library'
         | 'sheet'
@@ -42,6 +43,7 @@ export function buildIndex(board: Board, steps: Step[], pins: Point[]) {
     )
   )
   const actions: Match[] = [
+    item('工程分析', '证据与测试顺序', { kind: 'command', panel: 'research' }, 'AI 诊断 分析 测试规划'),
     item('系统拓扑', '电源与模块', { kind: 'command', panel: 'topology' }, '电源树 依赖 模块'),
     item('器件与资料', 'BOM 与手册', { kind: 'command', panel: 'library' }, 'PDF BOM 器件库'),
     item('原理图', '图页与 PCB 联动', { kind: 'command', panel: 'sheet' }, 'schematic'),
@@ -51,7 +53,7 @@ export function buildIndex(board: Board, steps: Step[], pins: Point[]) {
     item('导入工程', '切换工程', { kind: 'command', panel: 'projects' }, 'open', 'import'),
     item('仪器设置', '选择读数来源', { kind: 'command', panel: 'device' }, 'openEXP', '手动', '模拟', '设备'),
     item('调试报告', '记录与导出', { kind: 'command', panel: 'report' }, 'CSV', 'PDF'),
-    item('测量分析', '本地判定与模型建议', { kind: 'command', panel: 'ai' }, 'AI', '故障'),
+    item('测量分析', '本地判定与模型建议', { kind: 'command', panel: 'ai' }, '故障'),
     item('电路浏览', '按模块查找', { kind: 'command', panel: 'explore' }, 'PCB'),
     item('机械结构', '加载与对齐', { kind: 'command', panel: 'mechanical' }, 'STEP', 'STL'),
     item('模型设置', '服务与密钥', { kind: 'command', panel: 'settings' }, 'API', 'AI'),

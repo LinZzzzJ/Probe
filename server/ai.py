@@ -130,7 +130,7 @@ def _answer(data: dict, anthropic: bool) -> str:
 
 def ask(payload: dict) -> dict:
     """Send one explicit test or question. No credentials or history are retained."""
-    if not isinstance(payload, dict) or payload.get("action") not in ("test", "ask"):
+    if not isinstance(payload, dict) or payload.get("action") not in ("test", "ask", "review"):
         raise ValueError("请选择测试连接或提问。")
     provider = payload.get("provider", "openai")
     if provider not in ("openai", "anthropic"):
@@ -143,21 +143,30 @@ def ask(payload: dict) -> dict:
         raise ValueError("密钥包含无效字符，请重新粘贴。")
     testing = payload["action"] == "test"
     headers = {"Content-Type": "application/json", "Accept": "application/json"}
-    messages = [{"role": "user", "content": _prompt(payload, testing)}]
+    review = payload["action"] == "review"
+    if review:
+        from . import study
+        system, prompt, keys = study.request(payload, _text(payload, "question", "问题", 2000))
+    else:
+        system, prompt = _SYSTEM, _prompt(payload, testing)
+    messages = [{"role": "user", "content": prompt}]
     body = {"model": model, "messages": messages}
     if anthropic:
         headers["anthropic-version"] = "2023-06-01"
         if key:
             headers["x-api-key"] = key
-        body["max_tokens"] = 32 if testing else 1200
+        body["max_tokens"] = 32 if testing else (3500 if review else 1200)
         if not testing:
-            body["system"] = _SYSTEM
+            body["system"] = system
     else:
         if key:
             headers["Authorization"] = f"Bearer {key}"
         if not testing:
-            messages.insert(0, {"role": "system", "content": _SYSTEM})
+            messages.insert(0, {"role": "system", "content": system})
     answer = _answer(_post(endpoint, headers, body), anthropic)
     if testing:
         return {"answer": "连接成功"}
-    return {"answer": answer.replace(key, "[已隐藏]") if key else answer}
+    answer = answer.replace(key, "[已隐藏]") if key else answer
+    if review:
+        return {"study": study.parse(answer, keys)}
+    return {"answer": answer}

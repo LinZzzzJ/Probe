@@ -76,8 +76,11 @@ import { Hub, Preferences, useSizing, readPreference, type StudioProps } from '.
 import { Sheet, Photo } from './Sheet'
 import { Library } from './Library'
 import { Topology } from './Topology'
+import { Research } from './Research'
+import { routed } from './reasoning'
 type Panel =
   | 'home'
+  | 'research'
   | 'topology'
   | 'library'
   | 'sheet'
@@ -100,6 +103,7 @@ type Panel =
 const titles: Record<Panel, string> = {
   search: '快速查找',
   home: '工程首页',
+  research: '工程分析',
   topology: '系统拓扑',
   library: '器件与资料',
   sheet: '原理图',
@@ -478,7 +482,13 @@ function Workbench({
     if (!s || value === undefined || found || !valid || !allowed) return
     const entry = makeEntry(s, value, device.mode, measurementName(s, device))
     const entries = [...history, entry]
-    const { index, report, returning } = afterReading(steps, current, history, entry, review)
+    const { index, report, returning } = afterReading(
+      routing,
+      current,
+      history,
+      { ...entry, step: routing[current] },
+      review
+    )
     store({ ...p, current: index, history: entries })
     locate(undefined)
     if (entry.verdict === '异常') {
@@ -547,7 +557,8 @@ function Workbench({
     [s, pins]
   )
   const previous = previousFault(s, last, device)
-  const check = s && nextCheck(s, steps)
+  const routing = useMemo(() => routed(p), [p.steps, p.links])
+  const check = s && nextCheck(routing[current], routing)
   const problem = verdict === '异常'
   const saveBeforeCheck = problem && !recorded && valid && allowed
   function reviewFault(index: number) {
@@ -560,6 +571,18 @@ function Workbench({
     photo: () => <Photo p={p} update={store} pt={found ?? s?.point} />,
     library: () => <Library p={p} update={store} locate={inspect} locked={wait} />,
     topology: () => <Topology p={p} update={store} locate={inspect} />,
+    research: () => (
+      <Research
+        p={p}
+        config={config}
+        mode={device.mode}
+        value={found ? undefined : value}
+        go={go}
+        update={store}
+        settings={() => open('settings')}
+        locked={wait}
+      />
+    ),
     home: () => <Hub {...studio} locked={wait} />,
     preferences: () => (
       <Preferences
@@ -625,18 +648,23 @@ function Workbench({
     ),
     report: () => <Report session={p} go={go} />,
     ai: () => (
-      <AiDialog
-        config={config}
-        ask
-        apply={applyConfig}
-        step={found ? undefined : s}
-        reading={found ? undefined : (value ?? previous)}
-        previous={value === undefined && previous !== undefined}
-        check={check}
-        saveBeforeCheck={saveBeforeCheck}
-        go={reviewFault}
-        device={device}
-      />
+      <>
+        <button className="link" onClick={() => open('research')}>
+          工程分析与测试规划 →
+        </button>
+        <AiDialog
+          config={config}
+          ask
+          apply={applyConfig}
+          step={found ? undefined : s}
+          reading={found ? undefined : (value ?? previous)}
+          previous={value === undefined && previous !== undefined}
+          check={check}
+          saveBeforeCheck={saveBeforeCheck}
+          go={reviewFault}
+          device={device}
+        />
+      </>
     ),
     settings: () => <AiDialog config={config} ask={false} apply={applyConfig} step={s} device={device} />,
     edit: () => edit(s),
@@ -907,7 +935,12 @@ function Workbench({
             <span>仪器</span>
           </button>
           <em />
-          <button className="assistant" aria-label="AI 助手" onClick={() => open('ai')} title="AI 助手">
+          <button
+            className="assistant"
+            aria-label="AI 工程分析"
+            onClick={() => open('research')}
+            title="AI 工程分析"
+          >
             <MessageSquareText size={17} />
             <span>AI</span>
           </button>

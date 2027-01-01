@@ -1,0 +1,32 @@
+import json
+import unittest
+from unittest.mock import patch
+from server import ai, study
+
+SAMPLE = dict(summary="待确认", claims=[dict(title="可能原因", why="检查依据", refs=["E1"], test="S2")],
+              order=["S2"], missing=["规格"])
+REQUEST = dict(action="review", baseUrl="http://127.0.0.1:12345", model="fake", task="plan", question="排查",
+               evidence=[dict(id="S2",text="步骤"),dict(id="E1",text="记录",resource="PRIVATE")])
+
+
+class Review(unittest.TestCase):
+    @patch("server.ai._post")
+    def test_supported_protocols(self, post):
+        response = json.dumps({**SAMPLE, "command":"DENIED"})
+        for provider in ("anthropic","openai"):
+            post.return_value={"content": response,"choices":[{"message":{"content":response}}]}
+            self.assertEqual(ai.ask({**REQUEST,"provider":provider}),{"study":SAMPLE})
+            self.assertNotIn("PRIVATE",json.dumps(post.call_args.args[-1]))
+
+    def test_foreign_and_duplicate_references_rejected(self):
+        for order in [["S3"],["S2","S2"],["E1"]]:
+            with self.assertRaises(ValueError):
+                study.parse(json.dumps({**SAMPLE,"order":order}), {"S2","E1"})
+        with self.assertRaises(ValueError):
+            study.parse(json.dumps(SAMPLE),{"S2"})
+
+    @patch("server.ai._post")
+    def test_invalid_evidence_before_request(self, post):
+        with self.assertRaises(ValueError):
+            ai.ask({**REQUEST,"evidence":[{"id":"cmd","text":"anything"}]})
+        post.assert_not_called()

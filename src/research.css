@@ -1,0 +1,59 @@
+dialog:has(.research) {
+  width: min(1010px, 96vw);
+}
+.research {
+  display: grid;
+  grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr);
+  gap: 26px;
+}
+.research section,
+.studyResult,
+.studyResult article {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.research section:first-child {
+  border-right: 1px solid var(--line);
+  padding-right: 22px;
+}
+.research section > .rows {
+  max-height: 47vh;
+}
+.research .row small {
+  max-width: 43%;
+  white-space: normal;
+}
+.research .flowBar button {
+  margin-left: auto;
+  overflow-wrap: anywhere;
+}
+.research details p {
+  margin-top: 9px;
+  white-space: pre-wrap;
+}
+.studyResult article {
+  padding: 15px;
+  background: var(--light);
+  border-radius: 13px;
+  gap: 9px;
+}
+.studyResult summary {
+  font-size: 12px;
+  color: var(--blue);
+}
+.studyResult p {
+  color: var(--text);
+}
+@media (max-width: 780px) {
+  .research {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .research section:first-child {
+    border: 0;
+    padding: 0;
+    order: 2;
+  }
+}

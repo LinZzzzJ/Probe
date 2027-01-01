@@ -23,7 +23,12 @@ export function afterReading(
   // Revisit an outstanding fault once the upstream check has a result.
   const back = steps.findIndex((t) => {
     const r = rows.get(t.id)
-    return t.next === entry.step.title && r?.verdict === '异常' && r.mode === entry.mode
+    return (
+      entry.verdict === '通过' &&
+      t.next === entry.step.title &&
+      r?.verdict === '异常' &&
+      r.mode === entry.mode
+    )
   })
   const missing = steps.findIndex((t) => !rows.has(t.id))
   const next = steps.findIndex((t, i) => i > current && !rows.has(t.id))
