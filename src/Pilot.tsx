@@ -27,6 +27,8 @@ import { routed, type Study } from './reasoning'
 import { rail } from './topology'
 import { rack, inventory, type Rack, type Catalog } from './bench'
 import type { Job, Preview } from './benchPlan'
+import { Narrator } from './Narrator'
+import { scriptFor } from './narration'
 import { PilotBoard } from './PilotBoard'
 import { runConfirmed } from './pilotRun'
 import {
@@ -48,7 +50,7 @@ type Props = {
   p: Project
   config: ApiConfig
   lock: (v: boolean) => void
-  link: (k: 'coach' | 'ai' | 'usage' | 'bench' | 'edit' | 'report' | 'photo' | 'topology') => void
+  link: (k: 'coach' | 'settings' | 'usage' | 'bench' | 'edit' | 'report' | 'photo' | 'topology') => void
   save: (entries: RecordEntry[], goal: string, proof: string, start: number) => void
 }
 const reason = (e: unknown) => (e instanceof Error ? e.message : '操作未完成')
@@ -75,6 +77,8 @@ export function Pilot({ p, config, lock, link, save }: Props) {
   const [input, type] = useState(''),
     [pending, busy] = useState(''),
     [verified, mark] = useState(false)
+  const [photo, view] = useState(false),
+    [voice, read] = useState(false)
   const [parallel, concurrent] = useState(false)
   const [rig, assign] = useState(blankRig),
     [lib, install] = useState<Catalog>(),
@@ -260,6 +264,7 @@ export function Pilot({ p, config, lock, link, save }: Props) {
       <div className="pTools">
         <strong>{goal}</strong>
         <span>{sources[mode]}</span>
+        <Narrator message={scriptFor(s, prev, route.reason, demo)} automatic={voice} paused={!!pending} />
         <button disabled={!!pending} onClick={() => setup(!settings)} aria-expanded={settings}>
           <SlidersHorizontal size={16} />
           本轮设置
@@ -325,12 +330,16 @@ export function Pilot({ p, config, lock, link, save }: Props) {
                 </label>
               </>
             ) : (
-              <button className="link" onClick={() => link('ai')}>
+              <button className="link" onClick={() => link('settings')}>
                 接入 AI 模型
               </button>
             )}
             <small>发送目标、候选测点、依赖与最近 20 组读数</small>
           </div>
+          <label className="pCheck">
+            <input type="checkbox" checked={voice} onChange={(e) => read(e.target.checked)} />
+            自动朗读步骤
+          </label>
           <button className="link" onClick={() => setup(false)}>
             完成
           </button>
@@ -367,7 +376,20 @@ export function Pilot({ p, config, lock, link, save }: Props) {
           </div>
         </div>
         <div className="pCenter">
-          {focus ? <PilotBoard key={focus.id} board={p.board} s={focus} /> : <div className="pilotBoard" />}
+          {focus ? (
+            <PilotBoard
+              key={focus.point.side}
+              board={p.board}
+              s={focus}
+              photo={p.photo}
+              enabled={photo}
+              toggle={view}
+              calibrate={() => link('photo')}
+              busy={!!pending}
+            />
+          ) : (
+            <div className="pilotBoard" />
+          )}
           <div className="pResults" aria-live="polite">
             {prev ? (
               <>
@@ -577,7 +599,7 @@ export function Pilot({ p, config, lock, link, save }: Props) {
                 disabled={!!pending}
                 onClick={() =>
                   !ready
-                    ? link('ai')
+                    ? link('settings')
                     : !history.length
                       ? setup(true)
                       : void act('AI 研判中', () => review(history))

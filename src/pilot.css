@@ -386,3 +386,24 @@ dialog:has(.pilot) .body {
     flex-wrap: wrap;
   }
 }
+.pCorner {
+  pointer-events: none;
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font: 600 11px var(--numbers);
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 18px;
+  height: 18px;
+  background: #246ce0;
+  color: white;
+  border: 1px solid white;
+}
+.pMapBar {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.pMapBar > div {
+  gap: 6px;
+}
