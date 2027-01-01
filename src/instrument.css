@@ -1,0 +1,250 @@
+.readout .value {
+  position: relative;
+  margin: 8px 0 12px;
+  letter-spacing: 0;
+  font-family: var(--numbers);
+}
+.readout .value strong {
+  font-weight: 580;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+}
+.readout .value input {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+.readout .value .link {
+  align-self: center;
+  margin-left: auto;
+}
+.overLimit .value {
+  color: var(--danger);
+}
+.tolerance {
+  display: block;
+  width: 100%;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.ruler {
+  padding: 6px 1px 3px;
+  position: relative;
+}
+.ticks {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+.ticks i {
+  width: 1px;
+  height: 4px;
+  background: var(--stroke);
+}
+.ticks i:nth-child(4n + 1) {
+  height: 8px;
+  background: var(--subtle);
+}
+.meterRail {
+  position: relative;
+  background: var(--control);
+  height: 4px;
+  border-radius: 3px;
+  margin: 4px 0 1px;
+}
+.meterRail:before {
+  content: '';
+  position: absolute;
+  inset: 0 10%;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--green) 62%, var(--light));
+}
+.meterRail i {
+  position: absolute;
+  bottom: -4px;
+  height: 22px;
+  width: 3px;
+  transform: translateX(-50%);
+  border-radius: 2px;
+  background: var(--blue);
+  box-shadow: 0 0 0 1px var(--surface);
+}
+.meterRail i:before {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  background: inherit;
+  top: -2px;
+  left: -2px;
+  width: 7px;
+  height: 7px;
+}
+.overLimit .meterRail i {
+  background: var(--danger);
+}
+.limits {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 5px;
+  overflow-wrap: anywhere;
+}
+.meterStats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 17px;
+}
+.meterStats div {
+  display: grid;
+  text-align: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.meterStats div + div {
+  border-left: 1px solid var(--line);
+}
+.meterStats b {
+  font: 550 13px/1.3 var(--numbers);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.2px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.scopeTrace svg {
+  display: block;
+  width: 100%;
+  height: 54px;
+  color: var(--blue);
+  background-image:
+    linear-gradient(var(--line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--line) 1px, transparent 1px);
+  background-size: 10% 25%;
+  border-bottom: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+}
+.scopeTrace small {
+  display: block;
+  font-size: 11px;
+  margin-block: 4px;
+  text-align: center;
+}
+.noTrend {
+  display: block;
+  margin-bottom: 7px;
+}
+@media (max-height: 740px) {
+  .meterStats {
+    margin-top: 10px;
+  }
+  .readout .value {
+    margin-bottom: 5px;
+  }
+  .scopeTrace svg {
+    height: 40px;
+  }
+}
+main.concentrate .bar,
+main.concentrate .statusbar {
+  display: none;
+}
+.focusDock {
+  display: flex;
+  gap: clamp(20px, 5vw, 80px);
+  align-items: center;
+  justify-content: center;
+  padding: 16px 22px;
+  box-shadow: 0 -1px var(--line);
+  background: var(--surface);
+  z-index: 3;
+}
+.focusStep {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  max-width: 35%;
+}
+.focusStep button {
+  justify-self: start;
+  font-weight: 600;
+  font-size: 16px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.focusStep span {
+  font-size: 13px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.compactMeter {
+  padding: 0;
+  border: 0;
+  margin: 0;
+  min-width: 168px;
+  max-width: 32%;
+}
+.compactMeter .value {
+  margin: 3px 0 0;
+}
+.compactMeter .value strong,
+.compactMeter .value input {
+  font-size: 28px;
+}
+.compactMeter .value strong.smaller {
+  font-size: 24px;
+}
+.compactMeter .value input {
+  width: 135px;
+  font-size: 23px;
+  padding: 4px 8px;
+}
+.compactMeter .value span {
+  font-size: 16px;
+}
+.focusCommands {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.focusCommands .primary {
+  min-width: 155px;
+}
+.focusCommands > button:not(.primary) {
+  width: 32px;
+  height: 36px;
+  flex: none;
+  color: var(--text);
+}
+.focusCommands > button:not(.primary):hover {
+  background: var(--light);
+}
+@media (max-width: 720px) {
+  .focusDock {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+    gap: 10px;
+    padding: 12px;
+  }
+  .focusStep,
+  .compactMeter {
+    min-width: 0;
+    max-width: none;
+  }
+  .compactMeter .value input {
+    width: 100%;
+  }
+  .focusCommands {
+    grid-column: 1/-1;
+  }
+  .focusStep button {
+    font-size: 14px;
+  }
+  .readingTitle {
+    font-size: 12px;
+  }
+}
+@media print {
+  .focusDock {
+    display: none;
+  }
+}

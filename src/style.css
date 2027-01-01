@@ -854,12 +854,6 @@ h1 {
   min-width: 0;
   font-size: 32px;
 }
-.wave {
-  width: 100%;
-  height: 50px;
-  display: block;
-  overflow: visible;
-}
 .actions {
   margin: 6px var(--gap) 25px;
 }
@@ -1247,9 +1241,7 @@ summary {
   .probes h3 {
     margin-bottom: 4px;
   }
-  .wave {
-    height: 40px;
-  }
+
   .actions {
     margin-bottom: 14px;
   }

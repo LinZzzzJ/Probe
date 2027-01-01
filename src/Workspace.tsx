@@ -324,7 +324,11 @@ export function Workspace({ board, step, shell, onShell, onPick, focus, toggle, 
               }}
               open={onShell}
             />
-            <button title={focus ? '退出全屏' : '放大工作区'} onClick={toggle}>
+            <button
+              title={focus ? '退出专注 · Esc' : '专注模式'}
+              aria-label={focus ? '退出专注' : '专注模式'}
+              onClick={toggle}
+            >
               {focus ? <Minimize size={18} /> : <Maximize size={18} />}
             </button>
           </div>

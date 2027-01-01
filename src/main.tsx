@@ -6,7 +6,7 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
-  CircleCheck,
+  ChevronLeft,
   Cpu,
   FileText,
   FolderOpen,
@@ -15,12 +15,10 @@ import {
   PanelLeft,
   PlugZap,
   Plus,
-  RefreshCw,
   RotateCcw,
   Settings,
   MessageSquareText,
   PanelRight,
-  TriangleAlert,
   X,
   Target,
   PenLine,
@@ -50,6 +48,7 @@ import {
   samePoint,
 } from './model'
 import { groupTitle, stepTitle, stepNote } from './labels'
+import { Instrument } from './MeterPanel'
 import { AppearanceMenu } from './AppearanceMenu'
 import { launch } from './launch'
 import { Workspace } from './Workspace'
@@ -105,34 +104,6 @@ function settings() {
   } catch {
     return emptyConfig
   }
-}
-function Sparkline({ points }: { points: number[] }) {
-  if (points.length < 2) return null
-  const low = Math.min(...points),
-    spread = Math.max(1e-12, Math.max(...points) - low)
-  const path = points
-    .map((x, i) => (i ? 'L' : 'M') + (i * 285) / (points.length - 1) + ' ' + (38 - ((x - low) * 30) / spread))
-    .join('')
-  return (
-    <svg className="wave" viewBox="0 0 288 51" preserveAspectRatio="none" aria-label="近期读数趋势">
-      <defs>
-        <linearGradient id="a" x1="0" y1="0" x2="0" y2="1">
-          <stop stopColor="#358fff" stopOpacity=".21" />
-          <stop offset="1" stopColor="#358fff" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <path d={path + 'L285 51L0 51Z'} fill="url(#a)" />
-      <path
-        d={path}
-        fill="none"
-        stroke="#2e86ff"
-        strokeWidth="1.9"
-        strokeLinejoin="round"
-        strokeLinecap="round"
-      />
-      <circle cx="285" cy={38 - ((points.at(-1)! - low) * 30) / spread} r="2.8" fill="#1377fb" />
-    </svg>
-  )
 }
 function samples(base: number, tick: number) {
   const diff = base > 1e6 ? 6 : base > 100 ? 3 : 0.0018
@@ -413,6 +384,8 @@ function Workbench({
     if (stay) {
       if (live) reading(undefined)
       notify('已记录异常')
+      expand(false)
+      foldGuide(false)
       return
     }
     clear()
@@ -463,14 +436,6 @@ function Workbench({
   const m = s && measures[s.quantity]
   const allowed = s && compatible(s, device)
   const scope = s && (requiresScope(s) || (live && device.kind === 'scope' && allowed))
-  const display =
-    value === undefined
-      ? '—'
-      : Math.abs(value) >= 100
-        ? pretty(value)
-        : demo
-          ? value.toFixed(3)
-          : pretty(value)
   const pins = useMemo(() => allPoints(board), [board])
   const valid =
     !!s?.ground &&
@@ -695,8 +660,39 @@ function Workbench({
       />
     )
   }
+  const meter = s && m && (
+    <Instrument
+      step={s}
+      device={device}
+      history={history}
+      signal={signal}
+      scope={!!scope}
+      value={value}
+      manual={manual}
+      type={type}
+      compact={focus}
+      read={() => open('read')}
+      details={() => open('details')}
+    />
+  )
+  const primary = (
+    <button
+      className="primary"
+      disabled={!valid || !allowed || (!live && value === undefined)}
+      onClick={() => (live && hardware === undefined ? open('read') : record())}
+    >
+      {live && hardware === undefined
+        ? '读取仪表'
+        : problem
+          ? '记录异常'
+          : current === steps.length - 1
+            ? '记录并完成'
+            : '记录并继续'}
+      <ArrowRight size={17} />
+    </button>
+  )
   return (
-    <main>
+    <main className={focus ? 'concentrate' : ''}>
       <header className="bar">
         <div className="brand">
           <button className="hamb" title="测试流程" aria-label="测试流程" onClick={() => toggleLeft(!left)}>
@@ -804,7 +800,10 @@ function Workbench({
             step={s}
             onPick={pick}
             focus={focus}
-            toggle={() => expand(!focus)}
+            toggle={() => {
+              toggleLeft(false)
+              expand(!focus)
+            }}
             shell={shell}
             onShell={() => open('mechanical')}
             find={found}
@@ -842,44 +841,7 @@ function Workbench({
                   </button>
                 </div>
                 {stepNote(s) && <p className="note">{stepNote(s)}</p>}
-                <section className="readout">
-                  <div className="between">
-                    <span className="readingTitle">{demo ? '模拟读数' : live ? '仪表读数' : '手动读数'}</span>
-                    {verdict && (
-                      <span className={'result ' + (problem ? 'bad' : verdict === '待确认' ? 'neutral' : '')}>
-                        {problem ? (
-                          <TriangleAlert size={14} />
-                        ) : verdict === '通过' ? (
-                          <CircleCheck size={14} />
-                        ) : (
-                          <Info size={14} />
-                        )}
-                        {verdict}
-                      </span>
-                    )}
-                  </div>
-                  <div className="value">
-                    {!demo && !live ? (
-                      <input
-                        type="number"
-                        aria-label="手动读数"
-                        value={manual}
-                        placeholder="0.000"
-                        onChange={(e) => type(e.target.value)}
-                      />
-                    ) : (
-                      <strong className={display.length > 7 ? 'smaller' : ''}>{display}</strong>
-                    )}{' '}
-                    <span>{m.unit}</span>
-                  </div>
-                  {demo && <Sparkline points={signal} />}
-                  {live && hardware !== undefined && (
-                    <button className="link" onClick={() => open('read')}>
-                      <RefreshCw size={14} />
-                      重新读取
-                    </button>
-                  )}
-                </section>
+                {!focus && meter}
                 <section className="spec">
                   <button title="仪器与模式" onClick={() => open('device')}>
                     <Gauge />
@@ -887,11 +849,6 @@ function Workbench({
                     <b>
                       {live && allowed ? measurementName(s, device) : scope ? '示波器' : '万用表'} · {m.code}
                     </b>
-                    <ChevronRight />
-                  </button>
-                  <button onClick={() => open('details')}>
-                    <Target />
-                    范围<b>{limits(s)}</b>
                     <ChevronRight />
                   </button>
                 </section>
@@ -932,20 +889,7 @@ function Workbench({
                 )}
               </div>
               <section className="actions">
-                <button
-                  className="primary"
-                  disabled={!valid || !allowed || (!live && value === undefined)}
-                  onClick={() => (live && hardware === undefined ? open('read') : record())}
-                >
-                  {live && hardware === undefined
-                    ? '读取仪表'
-                    : problem
-                      ? '记录异常'
-                      : current === steps.length - 1
-                        ? '记录并完成'
-                        : '记录并继续'}
-                  <ArrowRight size={18} />
-                </button>
+                {primary}
                 <div className="actionFoot">
                   <button disabled={!current} onClick={() => go(current - 1)}>
                     上一步
@@ -969,6 +913,41 @@ function Workbench({
           )}
         </aside>
       </div>
+      {focus && s && !found && (
+        <footer className="focusDock">
+          <div className="focusStep">
+            <button onClick={() => open('details')}>
+              {stepTitle(s)}
+              <Info size={15} />
+            </button>
+            <span>
+              {s.point.ref} → {s.ground?.ref ?? '未设参考端'} · {limits(s)}
+            </span>
+            {(!demo || s.quantity === 'resistance') && <small>{stepNote(s)}</small>}
+          </div>
+          {meter}
+          <div className="focusCommands">
+            <button aria-label="上一步" title="上一步" disabled={!current} onClick={() => go(current - 1)}>
+              <ChevronLeft size={18} />
+            </button>
+            {!allowed || !valid ? (
+              <button className="primary" onClick={() => open(!allowed ? 'device' : 'edit')}>
+                {!allowed ? '切换仪器' : '设置参考端'}
+              </button>
+            ) : (
+              primary
+            )}
+            <button
+              aria-label="下一步"
+              title="下一步"
+              disabled={current === steps.length - 1}
+              onClick={() => go(current + 1)}
+            >
+              <ChevronRight size={18} />
+            </button>
+          </div>
+        </footer>
+      )}
       <footer className="statusbar">
         <button className="mode" onClick={() => open('device')} title="仪器设置">
           <i className={demo ? 'sim' : live ? 'configured' : ''} />
