@@ -682,7 +682,7 @@ function Workbench({
           <button className="hamb" title="测试流程" onClick={() => toggleLeft(!left)}>
             <PanelLeft size={19} />
           </button>
-          <img src="/probe.svg" alt="" />
+          <img src="/probe.svg?v=1.0.1" alt="" />
           <b>Probe</b>
           <em />
           <button className="project" onClick={() => open('projects')} title="切换工程">

@@ -90,12 +90,14 @@ class Handler(BaseHTTPRequestHandler):
             from server import instruments
             return self.reply(200, instruments.status())
         if path == "/api/health":
-            return self.reply(200, {"product": "Probe", "version":"1.0.0"})
+            return self.reply(200, {"product": "Probe", "version":"1.0.1"})
+        if path == "/favicon.ico":
+            path = "/probe.ico"
         if path == "/api/example":
             target = ROOT / "examples" / "Pulse.zip"
         else:
             # Serve only the generated UI files, even when the app is run from a share.
-            if path not in {"/", "/index.html", "/probe.svg"} and not re.fullmatch(
+            if path not in {"/", "/index.html", "/probe.svg", "/probe.ico", "/probe.png"} and not re.fullmatch(
                 r"/assets/[a-zA-Z0-9_.-]+\.(?:js|css|wasm)", path
             ):
                 return self.reply(404, {})

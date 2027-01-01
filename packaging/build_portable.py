@@ -29,7 +29,8 @@ APP = (
     "examples/Lid.stl", "examples/Pulse.kicad_pcb", "examples/Pulse.kicad_sch",
     "docs/portable.md", "docs/altium.md", "docs/ai.md", "docs/import.md", "docs/mechanical.md", "docs/openexp.md",
     "plugins/kicad/probe_export.py", "plugins/kicad/README.md",
-    "dist/index.html", "dist/probe.svg",
+    "dist/index.html", "dist/probe.svg", "dist/probe.ico", "dist/probe.png",
+    "public/probe.ico", "CreateShortcut.cmd",
 )
 LICENSES = {
     "react": "react/LICENSE",

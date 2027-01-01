@@ -1,12 +1,13 @@
 {
   "name": "probe-workbench",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "scripts": {
     "build": "tsc --noEmit && vite build",
     "dev": "vite",
-    "test": "tsx --test tests/*.test.ts"
+    "test": "tsx --test tests/*.test.ts",
+    "icons": "node packaging/icons.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.545.0",
@@ -16,6 +17,7 @@
     "three": "^0.180.0"
   },
   "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2",
     "@types/node": "^22.0.0",
     "@types/react": "^19.1.14",
     "@types/react-dom": "^19.1.9",

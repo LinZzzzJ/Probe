@@ -41,6 +41,11 @@ def smoke():
 
         try:
             assert b"<html" in request("/").lower()
+            assert (root / "CreateShortcut.cmd").is_file()
+            assert request("/probe.ico") == (root / "public/probe.ico").read_bytes()
+            assert request("/probe.png").startswith(b"\x89PNG")
+            assert b"<svg" in request("/probe.svg")
+            assert request("/favicon.ico") == request("/probe.ico")
             assert json.loads(request("/api/health"))["product"] == "Probe"
             assert request("/api/example") == (root / "examples/Pulse.zip").read_bytes()
             for names in (("Pulse.zip",), ("AltiumPulse.PcbDoc", "AltiumPulse.SchDoc"), ("AltiumPulse.xml",)):

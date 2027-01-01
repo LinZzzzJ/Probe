@@ -4,6 +4,8 @@
 
 从发布页下载 `Probe-<版本>-windows-x64.zip`。在 Windows 资源管理器中选择“全部解压”，然后双击 `Probe\Probe.cmd`。工作台使用本地 Python 运行服务，优先在 Edge 或 Chrome 的独立窗口打开，也可以直接访问 [本机工作台](http://127.0.0.1:8739/)。请保留命令行窗口，结束时回到该窗口按 Ctrl+C。
 
+双击同一目录的 `CreateShortcut.cmd`，可以生成带图标的 `Probe.lnk`。它指向当前目录的 `Probe.cmd`，不在桌面或开始菜单添加项目。移动文件夹后再次运行该命令即可更新路径。快捷方式包含本机路径，发布包中仅提供生成工具。
+
 示例和手动模式不需要额外安装 Python、Node.js 或 EDA。查看 [工程导入](import.md)、[结构检查](mechanical.md)、[AI 配置](ai.md) 和 [openEXP 接入](openexp.md)。使用真实仪器需另行安装并配置可信的 openEXP 源码环境、VISA 后端和设备驱动。请勿用便携版自带的 Python 代替 openEXP 独立运行环境。
 
 - 如果页面未打开，请查看命令行窗口的报错。默认端口被其他应用占用时，可以在解压后的 Probe 文件夹中打开 PowerShell，执行 `.\runtime\python.exe -I -B .\run.py --desktop --port 8740`。
