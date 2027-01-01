@@ -8,6 +8,7 @@ import re
 import sys
 from threading import Thread
 
+import pypdf
 import olefile
 import run
 from server import ai, instruments  # noqa: F401 — ensure imports work offline
@@ -16,6 +17,7 @@ from server import ai, instruments  # noqa: F401 — ensure imports work offline
 def smoke():
     root = Path(sys.executable).resolve().parents[1]
     assert Path(run.__file__).resolve() == root / "run.py"
+    assert pypdf.__version__ == "7.4.2"
     assert olefile.__version__ == "0.47" and Path(olefile.__file__).resolve().is_relative_to(root)
     assert sys.flags.isolated and sys.maxsize > 2**32
     assert not (root / ".openexp.local.json").exists(), "Use a fresh extract, without local configuration."

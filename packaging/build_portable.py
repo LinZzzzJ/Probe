@@ -20,10 +20,13 @@ OLEFILE = (
     "543c7da2a7adadf21214938bb79c83ea12b473a4b6ee4ad4bf854e7715e13d1f",
 )
 
+PDF = ("https://files.pythonhosted.org/packages/22/9e/d1dfa9f3fe72390050fff365c34137aab93f9d46771046fdd33ba0281ada/pypdf-7.4.2-py3-none-any.whl",
+       "50c057d2928b337757944aff50d9da4f72666381f9f94f3684f490f1380bd3f7")
+
 # No directory copy, tracked-tree export or recursive glob. New files need review.
 APP = (
     "run.py",
-    "server/__init__.py", "server/ai.py", "server/instruments.py", "server/eda.py",
+    "server/library.py", "server/__init__.py", "server/ai.py", "server/instruments.py", "server/eda.py",
     "server/altium.py", "server/eda_kicad.py", "server/eda_easyeda.py", "server/eda_model.py",
     "examples/AltiumPulse.PcbDoc", "examples/AltiumPulse.SchDoc", "examples/AltiumPulse.xml",
     "examples/Lid.stl", "examples/Pulse.kicad_pcb", "examples/Pulse.kicad_sch",
@@ -73,6 +76,11 @@ def runtime(offline):
         files["runtime/python314._pth"] = b"python314.zip\r\n.\r\n..\r\n"
         for name in ("__init__.py", "olefile.py", "olefile2.py", "LICENSE.txt", "CONTRIBUTORS.txt"):
             files["runtime/olefile/" + name] = ole.read("olefile/" + name)
+    with dependency(*PDF, offline) as pdf:
+        for name in pdf.namelist():
+            if re.fullmatch(r"pypdf/[a-zA-Z0-9_/]+\.py", name):
+                files["runtime/" + name] = pdf.read(name)
+        files["licenses/pypdf.txt"] = pdf.read("pypdf-7.4.2.dist-info/licenses/LICENSE")
     return files
 
 

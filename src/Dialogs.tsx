@@ -509,7 +509,7 @@ export function ImportDialog({
         type="file"
         ref={file}
         multiple
-        accept=".kicad_pcb,.kicad_sch,.json,.epcb,.esch,.epro,.epro2,.epru,.epcb2,.esch2,.zip,.PcbDoc,.SchDoc,.CSPcbDoc,.CSSchDoc,.PrjPcb,.xml,.ipc2581,.stl,.step,.stp"
+        accept=".csv,.tsv,.kicad_pcb,.kicad_sch,.json,.epcb,.esch,.epro,.epro2,.epru,.epcb2,.esch2,.zip,.PcbDoc,.SchDoc,.CSPcbDoc,.CSSchDoc,.PrjPcb,.xml,.ipc2581,.stl,.step,.stp"
         onChange={(e) => pick(Array.from(e.target.files || []))}
       />
       <button
@@ -527,8 +527,8 @@ export function ImportDialog({
         <span>{files.length ? files.map((f) => f.name).join('、') : 'PCB、原理图、STEP 或 STL，可多选'}</span>
       </button>
       <p>
-        KiCad · 嘉立创 EDA · Altium Designer · CircuitStudio 兼容板文件 · IPC-2581。电路文件合计不超过 32
-        MiB，工程只保存在本机。
+        KiCad · 嘉立创 EDA · Altium Designer · CircuitStudio 兼容板文件 · IPC-2581 · 引脚
+        CSV。电路文件合计不超过 32 MiB，工程只保存在本机。
       </p>
       <div className="between">
         <a download="Pulse.zip" href="/api/example">

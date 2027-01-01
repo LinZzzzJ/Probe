@@ -25,6 +25,9 @@ mimetypes.add_type("application/wasm", ".wasm")
 
 
 def dispatch(path, data):
+    if path == "/api/library":
+        from server import library
+        return library.read(data)
     if path == "/api/ai":
         from server import ai
         return ai.ask(data)
@@ -47,6 +50,9 @@ def dispatch(path, data):
                 decoded[name] = base64.b64decode(item.get("content"), validate=True)
             except (binascii.Error, TypeError, ValueError) as exc:
                 raise ValueError("无法读取文件内容") from exc
+        if len(decoded) == 1 and Path(name).suffix.lower() in (".csv", ".tsv"):
+            from server.library import pin_board
+            return pin_board(name, decoded[name])
         if any(Path(n).suffix.lower() in {'.xml','.ipc2581','.pcbdoc','.cspcbdoc','.schdoc','.prjpcb','.csschdoc'} for n in decoded):
             from server import altium
             return altium.parse_files(decoded)
@@ -105,7 +111,7 @@ class Handler(BaseHTTPRequestHandler):
             from server import instruments
             return self.reply(200, instruments.status())
         if path == "/api/health":
-            return self.reply(200, {"product": "Probe", "version":"2.2.0"})
+            return self.reply(200, {"product": "Probe", "version":"2.3.0"})
         if path == "/favicon.ico":
             path = "/probe.ico"
         if path == "/api/example":
@@ -129,7 +135,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             self.connection.settimeout(25)
             size = int(self.headers.get('Content-Length', '0'))
-            if size <= 0 or size > (MAX if self.path == "/api/import" else 65536):
+            if size <= 0 or size > (MAX if self.path in ("/api/import","/api/library") else 65536):
                 return self.reply(413, {"error":"请求过大或缺少内容"})
             body = json.loads(self.rfile.read(size))
             if not isinstance(body, dict):

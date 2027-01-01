@@ -8,6 +8,7 @@ export type Destination =
       kind: 'command'
       panel:
         | 'home'
+        | 'library'
         | 'sheet'
         | 'photo'
         | 'preferences'
@@ -40,6 +41,7 @@ export function buildIndex(board: Board, steps: Step[], pins: Point[]) {
     )
   )
   const actions: Match[] = [
+    item('器件与资料', 'BOM 与手册', { kind: 'command', panel: 'library' }, 'PDF BOM 器件库'),
     item('原理图', '图页与 PCB 联动', { kind: 'command', panel: 'sheet' }, 'schematic'),
     item('实物对齐', '照片与测点', { kind: 'command', panel: 'photo' }, '照片'),
     item('工程首页', '最近使用', { kind: 'command', panel: 'home' }, 'home'),

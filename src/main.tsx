@@ -74,8 +74,10 @@ import './style.css'
 import { Hub, Preferences, useSizing, readPreference, type StudioProps } from './Studio'
 
 import { Sheet, Photo } from './Sheet'
+import { Library } from './Library'
 type Panel =
   | 'home'
+  | 'library'
   | 'sheet'
   | 'photo'
   | 'preferences'
@@ -96,6 +98,7 @@ type Panel =
 const titles: Record<Panel, string> = {
   search: '快速查找',
   home: '工程首页',
+  library: '器件与资料',
   sheet: '原理图',
   photo: '实物对齐',
   preferences: '设置',
@@ -552,6 +555,7 @@ function Workbench({
   const content: Partial<Record<Panel, () => ReactNode>> = {
     sheet: () => <Sheet board={board} pt={found ?? s?.point} locate={inspect} />,
     photo: () => <Photo p={p} update={store} pt={found ?? s?.point} />,
+    library: () => <Library p={p} update={store} locate={inspect} locked={wait} />,
     home: () => <Hub {...studio} locked={wait} />,
     preferences: () => (
       <Preferences
@@ -590,6 +594,7 @@ function Workbench({
         <div className="pills">
           <button onClick={() => open('sheet')}>原理图</button>
           <button onClick={() => open('photo')}>实物对齐</button>
+          <button onClick={() => open('library')}>器件与资料</button>
         </div>
         <Explore board={board} locate={inspect} />
       </>
