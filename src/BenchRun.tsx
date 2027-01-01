@@ -26,6 +26,7 @@ import {
 } from './benchPlan'
 import { api, pointName, limits as expected, judge } from './model'
 import { sameMeasurement, stamp } from './conductor'
+import { Telemetry } from './Telemetry'
 import { download } from './storage'
 const labels: Record<string, string> = {
   value: '数值',
@@ -427,6 +428,9 @@ export function BenchRun({
         </div>
         {job && <progress value={completed.length} max={steps.length} />}
         <div className="flowList">
+          {job && preview && (
+            <Telemetry key={job.job} plan={plan} rows={preview.rows} job={job} select={select} />
+          )}
           {!steps.length && (
             <div className="waitBox">
               <FlaskConical size={28} />
@@ -551,6 +555,25 @@ export function BenchRun({
                 op={op}
                 apply={(step) => edit(steps.map((r) => (r.id === step.id ? step : r)))}
               />
+              {op.mode === 'query' && op.unit && (
+                <button
+                  className="link"
+                  disabled={steps.length > 124}
+                  onClick={() => {
+                    const at = steps.indexOf(s)
+                    edit([
+                      ...steps.slice(0, at + 1),
+                      ...Array.from({ length: 4 }, () => ({
+                        ...structuredClone(s),
+                        id: crypto.randomUUID(),
+                      })),
+                      ...steps.slice(at + 1),
+                    ])
+                  }}
+                >
+                  追加 4 次同点测量
+                </button>
+              )}
               {(eligible || s.target) && (
                 <section className="pointLink">
                   <small>板卡测点</small>
