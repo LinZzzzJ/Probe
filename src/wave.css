@@ -1,3 +1,6 @@
+.flowBar input[type='number'] {
+  max-width: 128px;
+}
 .scopeScreen {
   border-radius: 14px;
   background: #101923;

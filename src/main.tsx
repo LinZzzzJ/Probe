@@ -719,17 +719,7 @@ function Workbench({
         locked={wait}
       />
     ),
-    wave: () => (
-      <Wave
-        p={p}
-        update={store}
-        locked={wait}
-        research={() => {
-          open('research')
-          waveReview(true)
-        }}
-      />
-    ),
+    wave: () => <Wave p={p} update={store} locked={wait} research={investigate} />,
     quality: () => (
       <Quality
         p={p}

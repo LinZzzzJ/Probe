@@ -3,7 +3,73 @@ import { api, pointName } from './model'
 import { analyze, parseTrace, envelope, fmt, type Trace } from './signal'
 import { download, type Project } from './storage'
 import './wave.css'
-function Plot({ w }: { w: Trace }) {
+import { scan, edges, eventText, neighbors, decode } from './events'
+import type { Topic } from './reasoning'
+function Plot({
+  w,
+  p,
+  review,
+  refTrace,
+  pin,
+}: {
+  w: Trace
+  p: Project
+  review: (t: Topic) => void
+  refTrace?: Trace
+  pin: (w?: Trace) => void
+}) {
+  const [lo, low] = useState(''),
+    [hi, high] = useState(''),
+    [threshold, level] = useState(''),
+    [baud, speed] = useState('115200'),
+    [assoc, share] = useState(false)
+  const event = useMemo(() => (lo && hi && +lo < +hi ? scan(w, +lo, +hi) : undefined), [w, lo, hi])
+  const pulses = useMemo(() => edges(w), [w])
+  const serial = useMemo(() => {
+    try {
+      return threshold ? { bytes: decode(w, +baud, +threshold) } : {}
+    } catch (e) {
+      return { err: (e as Error).message }
+    }
+  }, [w, threshold, baud])
+  const nearby = neighbors(p, w)
+  const other = refTrace && refTrace !== w ? analyze(refTrace) : undefined
+  function analyzeEvents() {
+    const extra = [
+      '去均值 RMS ' +
+        fmt(pulses.ac) +
+        ' V，周期信号中点以上时间占比 ' +
+        (pulses.high === undefined ? '未确认' : fmt(pulses.high) + '%'),
+      ...(event
+        ? [
+            '用户设置的观察窗口 ' + lo + ' 至 ' + hi + ' V，共 ' + event.count + ' 段越界',
+            ...event.events.slice(0, 10).map((e) => eventText(w, e)),
+          ]
+        : []),
+      ...(cursor.length === 2
+        ? ['游标 ' + cursor.map((i) => fmt(w.t[i]) + ' s / ' + fmt(w.v[i]) + ' V').join(' → ')]
+        : []),
+      ...(assoc ? nearby : []),
+      ...(other && refTrace
+        ? [
+            '非同步参考 ' +
+              refTrace.label +
+              ' · ' +
+              refTrace.when +
+              ' · Vpp ' +
+              fmt(other.pp) +
+              ' V · RMS ' +
+              fmt(other.rms) +
+              ' V',
+          ]
+        : []),
+    ]
+    review({
+      task: 'signal',
+      question: '复核采样条件、异常位置和跨仪器差异，区分观测窗口与合格范围。',
+      extra: extra.map((text, i) => ({ group: '波形统计', id: 'E' + (7000 + i), text: text.slice(0, 800) })),
+    })
+  }
   const a = useMemo(() => analyze(w), [w])
   const [zoom, z] = useState(1),
     [offset, move] = useState(0),
@@ -58,6 +124,18 @@ function Plot({ w }: { w: Trace }) {
             pick(cursor.length === 1 ? [cursor[0], i] : [i])
           }}
         >
+          {event?.events
+            .filter((e) => e.end >= start && e.start < end)
+            .map((e) => (
+              <rect
+                key={e.start}
+                x={x(Math.max(e.start, start))}
+                y="0"
+                height="210"
+                width={Math.max(2, x(Math.min(end - 1, e.end)) - x(Math.max(e.start, start)))}
+                fill="#ff705f44"
+              />
+            ))}
           <path d={path} fill="none" stroke="#58e4c1" strokeWidth={1.6} vectorEffect="non-scaling-stroke" />
           {cursor.map((i, j) => (
             <line key={j} x1={x(i)} x2={x(i)} y1="0" y2="210" stroke="#ffcc76" strokeDasharray="4 3" />
@@ -124,6 +202,113 @@ function Plot({ w }: { w: Trace }) {
         ))}
       </div>
       <small>{w.notes} · 全部样本统计</small>
+      <div className="flowBar">
+        <b>去均值 RMS　{fmt(pulses.ac)} V</b>
+        <span>中点以上时间 {pulses.high === undefined ? '周期未确认' : fmt(pulses.high) + '%'}</span>
+        <button className="link" onClick={() => pin(refTrace ? undefined : w)}>
+          {refTrace ? '解除参考' : '固定为参考'}
+        </button>
+      </div>
+      {refTrace && (
+        <small>
+          {other
+            ? '非同步对照 · ' +
+              refTrace.label +
+              ' · ΔVpp ' +
+              fmt(a.pp - other.pp) +
+              ' V · ΔRMS ' +
+              fmt(a.rms - other.rms) +
+              ' V'
+            : '本窗口内保留参考，导入另一通道或仪器记录后比较。'}
+        </small>
+      )}
+      <div className="flowBar">
+        <b>越界标注</b>
+        <input
+          type="number"
+          placeholder="下限 V"
+          aria-label="观察下限"
+          value={lo}
+          onChange={(e) => low(e.target.value)}
+        />
+        <input
+          type="number"
+          placeholder="上限 V"
+          aria-label="观察上限"
+          value={hi}
+          onChange={(e) => high(e.target.value)}
+        />
+        <small>
+          {event
+            ? event.count + ' 段 · ' + event.out + ' 点'
+            : lo && hi
+              ? '下限需小于上限'
+              : '独立于测试判据'}
+        </small>
+      </div>
+      {event && event.events.length > 0 && (
+        <div className="rows">
+          {event.events.map((e) => (
+            <button
+              key={e.start}
+              className="row"
+              onClick={() => {
+                pick([e.start, e.end])
+                z(1)
+                move(0)
+              }}
+            >
+              {eventText(w, e)} →
+            </button>
+          ))}
+          {event.count > 80 && <small>仅标记前 80 段</small>}
+        </div>
+      )}
+      <details>
+        <summary>UART · 8N1 解码</summary>
+        <div className="flowBar">
+          <label>
+            波特率
+            <input type="number" value={baud} onChange={(e) => speed(e.target.value)} />
+          </label>
+          <label>
+            判决电平 V<input type="number" value={threshold} onChange={(e) => level(e.target.value)} />
+          </label>
+        </div>
+        <small>
+          高电平空闲 · 前 256 帧 · 点击字节查看游标。
+          {serial.err || (!serial.bytes?.length && threshold ? '未识别到完整帧' : '')}
+        </small>
+        <div className="pills">
+          {serial.bytes?.map((b) => (
+            <button
+              key={b.start}
+              onClick={() => {
+                pick([b.start, b.end])
+                z(1)
+                move(0)
+              }}
+            >
+              {b.valid ? b.value.toString(16).padStart(2, '0').toUpperCase() : '帧错误'}
+            </button>
+          ))}
+        </div>
+      </details>
+      {!!nearby.length && (
+        <details>
+          <summary>同测点仪表记录 · 非同步</summary>
+          {nearby.map((x, i) => (
+            <p key={i}>{x}</p>
+          ))}
+          <label className="shareToggle">
+            <input type="checkbox" checked={assoc} onChange={() => share(!assoc)} />
+            复核时附带这些记录
+          </label>
+        </details>
+      )}
+      <button className="secondary" onClick={analyzeEvents}>
+        用 AI 复核统计与异常
+      </button>
     </>
   )
 }
@@ -136,8 +321,9 @@ export function Wave({
   p: Project
   update: (v: Project) => void
   locked: (b: boolean) => void
-  research: () => void
+  research: (t: Topic) => void
 }) {
+  const [refTrace, pin] = useState<Trace>()
   const [model, m] = useState('MSO54'),
     [channel, ch] = useState(1),
     [resource, r] = useState(''),
@@ -271,10 +457,9 @@ export function Wave({
       {error && <p className="error">{error}</p>}
       {p.trace && (
         <>
-          <Plot key={p.trace.when} w={p.trace} />
-          <button disabled={busy} className="secondary" onClick={research}>
-            用 AI 复核统计摘要
-          </button>
+          <fieldset disabled={busy} style={{ display: 'grid', gap: 12, border: 0, padding: 0, minWidth: 0 }}>
+            <Plot key={p.trace.when} w={p.trace} p={p} review={research} refTrace={refTrace} pin={pin} />
+          </fieldset>
         </>
       )}
     </div>

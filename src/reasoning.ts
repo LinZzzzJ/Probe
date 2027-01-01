@@ -8,7 +8,7 @@ import { stepTitle } from './labels'
 import { passages } from './library'
 import { latestByStep } from './workflow'
 export type Evidence = { id: string; text: string; group: string }
-export type Topic = { task: 'netlist' | 'reason'; question: string; extra: Evidence[] }
+export type Topic = { task: 'netlist' | 'reason' | 'signal'; question: string; extra: Evidence[] }
 export type Study = {
   summary: string
   claims: { title: string; why: string; refs: string[]; test: string }[]
