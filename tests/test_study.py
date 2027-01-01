@@ -36,6 +36,13 @@ class Review(unittest.TestCase):
         with self.assertRaises(ValueError):
             study.parse(json.dumps({**SAMPLE,"summary":chr(0xd800)}), keys)
 
+    def test_specs_need_exact_document_quote(self):
+        ref = dict(ref="E1",quote="3.1 - 3.5 V",kind="推荐工作条件",pin="VDD",condition="check")
+        raw = json.dumps({"specs":[ref]})
+        self.assertEqual(study.parse(raw, {"E1":"VDD 3.1 - 3.5 V"}), [ref])
+        with self.assertRaises(ValueError):
+            study.parse(raw, {"E1":"VDD 3.1 - 3.7 V"})
+
     def test_foreign_and_duplicate_references_rejected(self):
         for order in [["S3"],["S2","S2"],["E1"]]:
             with self.assertRaises(ValueError):

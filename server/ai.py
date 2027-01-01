@@ -197,7 +197,8 @@ def ask(payload: dict) -> dict:
             return {"answer": "连接成功", **usage}
         answer = answer.replace(key, "[已隐藏]") if key else answer
         if review:
-            return {"study": study.parse(answer, keys), **usage}
+            field = "specs" if payload.get("task") == "spec" else "study"
+            return {field: study.parse(answer, keys), **usage}
         return {"answer": answer, **usage}
     except ValueError as exc:
         exc.usage = usage

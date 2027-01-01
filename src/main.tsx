@@ -88,8 +88,10 @@ import { Usage, UsageButton } from './Usage'
 import { Sparkles } from 'lucide-react'
 import { Atlas } from './Atlas'
 import type { Topic } from './reasoning'
+import { Specs } from './Specs'
 type Panel =
   | 'home'
+  | 'specs'
   | 'atlas'
   | 'usage'
   | 'sequence'
@@ -118,6 +120,7 @@ type Panel =
 const titles: Record<Panel, string> = {
   search: '快速查找',
   home: '工程首页',
+  specs: '手册参数',
   atlas: '电路图谱',
   usage: 'AI 用量',
   sequence: '测试序列',
@@ -144,6 +147,7 @@ const titles: Record<Panel, string> = {
   reset: '开始新一轮测试',
 }
 const englishTitles: Record<Panel, string> = {
+  specs: 'Datasheet',
   atlas: 'Circuit graph',
   usage: 'AI usage',
   search: 'Search',
@@ -770,6 +774,22 @@ function Workbench({
         topology={() => open('topology')}
       />
     ),
+    specs: () => (
+      <Specs
+        p={p}
+        config={config}
+        locked={wait}
+        library={() => open('library')}
+        settings={() => open('settings')}
+        apply={(next) => {
+          clear()
+          locate(undefined)
+          store(next)
+          close()
+          notify('已修订判据，请重新测量')
+        }}
+      />
+    ),
     home: () => <Hub {...studio} locked={wait} />,
     preferences: () => (
       <Preferences
@@ -816,6 +836,7 @@ function Workbench({
           <button onClick={() => open('sheet')}>原理图</button>
           <button onClick={() => open('photo')}>实物对齐</button>
           <button onClick={() => open('library')}>器件与资料</button>
+          <button onClick={() => open('specs')}>手册参数</button>
         </div>
         <Explore board={board} locate={inspect} />
       </>
@@ -1305,6 +1326,11 @@ function Workbench({
                     </li>
                     <li>{s.range ? limits(s) : '请先填写判据'}</li>
                   </ol>
+                )}
+                {!s.range && (
+                  <button className="link" onClick={() => open('specs')}>
+                    从手册核对判据 →
+                  </button>
                 )}
                 {!focus && meter}
                 {(problem || (value === undefined && previous !== undefined)) && (
