@@ -16,6 +16,7 @@ Rectangle {
     property real turn: 11
     property real zoom: 1
     property bool clearView: false
+    property string page: ""
     readonly property string target: dataSet.point ? JSON.stringify(dataSet.point) : ""
     onTargetChanged: {
         reverse = dataSet.point?.side === "bottom"
@@ -168,7 +169,7 @@ Rectangle {
         onWheel: e => root.zoom = Math.min(5, Math.max(.45,root.zoom * (e.angleDelta.y > 0 ? 1.12 : .89)))
     }
     Shortcut { sequence: "F"; onActivated: root.clearView = !root.clearView }
-    Shortcut { sequence: "Escape"; onActivated: root.clearView ? root.clearView=false : session.request("return") }
+    Shortcut { sequence: "Escape"; onActivated: root.page.length ? root.page="" : root.clearView ? root.clearView=false : session.request("return") }
     Glass {
         scene: space; dark: root.night; solid: !!root.dataSet.solid
         width: Math.min(root.width-32, 840); height: 52
@@ -180,27 +181,77 @@ Rectangle {
         }
         Row {
             id: routes
+            spacing: 3
             x: parent.width-width-7; anchors.verticalCenter: parent.verticalCenter
             Repeater {
-                model: ["电路", "序列", "报告", "仪器", "AI 引导"]
+                model: ["电路", "序列", "报告", "仪器", "AI 引导", "设置"]
                 Action {
                     required property string modelData
                     required property int index
                     ink: root.ink; label: modelData; motion: root.motion
                     enabled: !root.dataSet.blocked
-                    onInvoked: session.request(["explore", "sequence", "report", "bench", "pilot"][index])
+                    onInvoked: root.page=["circuit","sequence","report","bench","pilot","settings"][index]
                 }
             }
             Action {
                 ink: root.ink; label: "返回工作台"; motion: root.motion; active: true
-                onInvoked: session.request("return")
+                onInvoked: root.page=""
             }
         }
     }
+    PanelPage {
+        id:nativePage
+        objectName:"nativePage"
+        state: root.dataSet; scene: space; dark: root.night; solid: !!root.dataSet.solid
+        ink: root.ink; sub: root.sub; page: root.page
+        x:(parent.width-width)/2; y:(parent.height-height)/2
+        onRequest: command => {
+            if(command.startsWith("native:open:")) {
+                root.page=""
+                session.request(command.slice(12))
+            } else if(command.startsWith("native:")) {
+                session.request(command.slice(7))
+            }
+        }
+    }
+    property int verifyHistory: -1
+    property bool verification: false
+    property bool verifyRecordSent: false
     function verifySelection() {
         if (root.dataSet.point?.ref === "TP3" && root.dataSet.ground?.ref === "TP1"
-            && root.dataSet.steps?.length === 8 && root.dataSet.mode === "模拟")
+            && root.dataSet.steps?.length === 8 && root.dataSet.mode === "模拟") {
+            verification=true
+            verifyHistory=root.dataSet.historyCount
             navigator.select(3)
+        }
+    }
+    function verifyRecord() {
+        if (!verification) return
+        if (root.dataSet.current===3 && root.dataSet.canRecord && !verifyRecordSent) {
+            verifyRecordSent=true
+            meterCard.recordRequested()
+            Qt.callLater(verifyRecord)
+            return
+        }
+        if (root.dataSet.current===4 && root.dataSet.historyCount===verifyHistory+1) {
+            session.request("verified:record")
+            verifyNativePage(0)
+        } else {
+            Qt.callLater(verifyRecord)
+        }
+    }
+    property var verifyRoutes: ["home","circuit","sequence","report","settings","pilot","bench","device"]
+    function verifyNativePage(index) {
+        if (index>=verifyRoutes.length) {
+            page=""
+            session.request("verified:panels")
+            return
+        }
+        page=verifyRoutes[index]
+        Qt.callLater(() => {
+            if (nativePage.visible && nativePage.ready) verifyNativePage(index+1)
+            else Qt.callLater(() => verifyNativePage(index))
+        })
     }
     Panel {
         id: navigator
@@ -213,8 +264,11 @@ Rectangle {
         onSelect: step => session.request("step:"+step)
     }
     Meter {
+        id:meterCard
         state: root.dataSet; scene: space; dark: root.night; solid: !!root.dataSet.solid
         ink: root.ink; sub: root.sub
+        onShowPage: page => root.page=page
+        onRecordRequested: session.request("record")
         x: root.clearView ? parent.width+12 : parent.width-width-18
         y: (parent.height-height)/2
         Behavior on x { enabled: root.motion; NumberAnimation { duration: 290; easing.type: Easing.OutCubic } }

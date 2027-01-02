@@ -6,7 +6,7 @@ Glass {
     required property color ink
     required property color sub
     signal select(int step)
-    width: 202
+    width: 232
     height: Math.min(460, parent.height-170, 98 + list.count*43)
     Text {
         x: 20; y: 19
@@ -42,11 +42,11 @@ Glass {
         delegate: Rectangle {
             id: step
             required property int index
-            required property string modelData
+            required property var modelData
             property bool selected: ListView.isCurrentItem
             width: list.width; height: 41; radius: 13
             activeFocusOnTab: true
-            Accessible.name: modelData
+            Accessible.name: modelData.title
             Accessible.role: Accessible.Button
             Accessible.onPressAction: panel.select(index)
             Keys.onReturnPressed: panel.select(index)
@@ -65,7 +65,7 @@ Glass {
             Text {
                 x: 35; width: parent.width-42; anchors.verticalCenter: parent.verticalCenter
                 textFormat: Text.PlainText; elide: Text.ElideRight
-                text: step.modelData
+                text: step.modelData.title
                 color: step.selected ? "white" : panel.ink
                 font.pixelSize: 14
                 font.weight: step.selected ? Font.DemiBold : Font.Normal

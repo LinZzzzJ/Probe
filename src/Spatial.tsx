@@ -1,10 +1,12 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { Box } from 'lucide-react'
 import { artwork } from './artwork'
-import { isDark, subscribe } from './appearance'
+import { isDark, subscribe, setAppearance, type Appearance } from './appearance'
 import { stepTitle } from './labels'
-import { judge, sources, type Board, type Mode, type Step } from './model'
-import { numberLabel, position, readingScale, scaledLimits } from './instrument'
+import { judge, sources, type Board, type Mode, type Step, type RecordEntry, type DeviceConfig } from './model'
+import { numberLabel, position, readingScale, scaledLimits, stats } from './instrument'
+import { latestByStep } from './workflow'
+import { componentLocation } from './model'
 
 const desktop = window as Window & {
   probeSpatial?: boolean
@@ -29,12 +31,48 @@ type Props = {
   value?: number
   mode: Mode
   blocked: boolean
-  open: (target: 'pilot' | 'bench' | 'report' | 'sequence' | 'explore') => void
+  open: (
+    target:
+      | 'pilot'
+      | 'bench'
+      | 'report'
+      | 'sequence'
+      | 'explore'
+      | 'device'
+      | 'preferences'
+      | 'details'
+      | 'edit'
+      | 'wave'
+  ) => void
+  record: () => void
+  inspect: (p: ReturnType<typeof componentLocation>) => void
+  saveSequence:(ids:string[])=>void
+  deviceConfig:DeviceConfig
+  applyDevice:(config:DeviceConfig)=>void
+  sequence?:string[]
+  history: RecordEntry[]
   go: (index: number) => void
   notify: (s: string) => void
 }
 
-export function Spatial({ board, steps, current, value, mode, blocked, go, open, notify }: Props) {
+export function Spatial({
+  board,
+  steps,
+  current,
+  value,
+  mode,
+  blocked,
+  go,
+  open,
+  record,
+  inspect,
+  saveSequence,
+  deviceConfig,
+  applyDevice,
+  sequence,
+  history,
+  notify,
+}: Props) {
   const [active, set] = useState(false)
   const dark = useSyncExternalStore(subscribe, isDark)
   const step = steps[current]
@@ -46,22 +84,56 @@ export function Spatial({ board, steps, current, value, mode, blocked, go, open,
       if (data === 'closed' || data === 'failed') {
         set(false)
         if (data === 'failed') notify('空间视图不可用，仍可使用工作台。')
+      } else if (!blocked && data === 'record') {
+        record()
+      } else if (!blocked && data === 'wave') {
+        open('wave')
+      } else if (!blocked && data.startsWith('component:')) {
+        const cp = board.components.find((c) => c.ref === data.slice(10))
+        if (cp) inspect(componentLocation(cp))
+      } else if (!blocked && data.startsWith('sequence:set:')) {
+        try { saveSequence(JSON.parse(data.slice(13))) } catch { notify('序列格式无效。') }
+      } else if (!blocked && data.startsWith('device:mode:') && ['demo','manual','openexp'].includes(data.slice(12))) {
+        applyDevice({...deviceConfig,mode:data.slice(12) as DeviceConfig['mode']})
+      } else if (!blocked && data.startsWith('device:apply:')) {
+        try { applyDevice({...deviceConfig,mode:'openexp',resource:data.slice(13).trim()}) } catch { notify('仪器设置未能应用。') }
+      } else if (data.startsWith('theme:') && ['light', 'dark', 'auto'].includes(data.slice(6))) {
+        setAppearance(data.slice(6) as Appearance)
       } else if (
         !blocked &&
-        (data === 'pilot' ||
-          data === 'bench' ||
-          data === 'report' ||
-          data === 'sequence' ||
-          data === 'explore')
+        [
+          'pilot',
+          'bench',
+          'report',
+          'sequence',
+          'explore',
+          'device',
+          'preferences',
+          'details',
+          'edit',
+          'wave',
+        ].includes(data)
       ) {
-        open(data)
+        open(
+          data as
+            | 'pilot'
+            | 'bench'
+            | 'report'
+            | 'sequence'
+            | 'explore'
+            | 'device'
+            | 'preferences'
+            | 'details'
+            | 'edit'
+            | 'wave'
+        )
       } else if (!blocked && /^step:\d+$/.test(data)) {
         go(Number(data.slice(5)))
       }
     }
     link.addEventListener('message', message)
     return () => link.removeEventListener('message', message)
-  }, [active, go, open, blocked, notify])
+  }, [active, go, open, record, inspect, board, blocked, notify])
   useEffect(() => {
     if (!link || !active) return
     if (!board.width || !board.height) {
@@ -90,14 +162,15 @@ export function Spatial({ board, steps, current, value, mode, blocked, go, open,
     link.postMessage(
       'space:data:' +
         JSON.stringify({
-          steps: steps.map(stepTitle),
+          steps: steps.map((s,index)=>({id:s.id,index,title:stepTitle(s),point:s.point.ref,net:s.point.net,range:scaledLimits(s,false),verdict:history.findLast(r=>r.step.id===s.id)?.verdict||''})),
+          sequence: sequence?.length?sequence:steps.map(s=>s.id),
           reduce: matchMedia('(prefers-reduced-motion: reduce)').matches,
           solid: matchMedia(
             '(prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active)'
           ).matches,
         })
     )
-  }, [active, board, steps])
+  }, [active, board, steps,sequence,history,deviceConfig])
   useEffect(() => {
     if (!link || !active) return
     const manual = mode === 'manual'
@@ -116,9 +189,57 @@ export function Spatial({ board, steps, current, value, mode, blocked, go, open,
           range: step ? scaledLimits(step, manual, value) : '',
           position: step?.range && value !== undefined ? position(value, step.range) : null,
           verdict: step && value !== undefined ? judge(step, value) : '',
+          minimum: step && value !== undefined ? numberLabel(value, 1) : '',
+          canRecord: !blocked && !!step && value !== undefined,
+          history: history.filter((r) => r.step.id === step?.id && r.mode === mode).length,
+          stats:
+            value === undefined
+              ? []
+              : stats([
+                  ...history.filter((r) => r.step.id === step?.id && r.mode === mode).map((r) => r.value),
+                  value,
+                ]) || [],
+          title: step?.title ?? '',
+          device: mode === 'openexp' ? 'openEXP' : mode === 'demo' ? '模拟仪表' : '手动输入',
+          note: step?.note ?? '',
+          fault: step?.troubleshoot ?? '',
+          total: steps.length,
+          historyCount: history.length,
+          instrumentMode:deviceConfig.mode,
+          instrumentModel:deviceConfig.model,
+          instrumentResource:deviceConfig.resource,
+          instrumentChannel:deviceConfig.channel,
+          name: board.name,
+          format: board.format,
+          components: board.components.map((c) => ({
+            ref: c.ref,
+            value: c.value,
+            module: c.module,
+            side: c.side,
+          })),
+          records: [...history]
+            .reverse()
+            .slice(0, 60)
+            .map((r) => ({
+              title: stepTitle(r.step),
+              point: r.step.point.ref,
+              value: numberLabel(r.value, 1),
+              unit: r.step.quantity === 'resistance' ? 'Ω' : r.step.quantity === 'frequency' ? 'Hz' : 'V',
+              verdict: r.verdict,
+              mode: sources[r.mode],
+              when: new Date(r.when).toLocaleString(),
+              index: steps.findIndex((s) => s.id === r.step.id),
+            })),
+          summary: ['通过', '异常', '待确认', '未测'].map((name) => ({
+            name,
+            count: steps.filter((s) => (latestByStep(history).get(s.id)?.verdict || '未测') === name).length,
+          })),
+          theme: dark ? 'dark' : 'light',
+          allowed: true,
+          valid: !!step?.ground,
         })
     )
-  }, [active, board, current, step, value, mode, dark, blocked])
+  }, [active, board, current, step, value, mode, dark, blocked, history,deviceConfig])
   if (!link || !board.width || !board.height) return null
   return (
     <button

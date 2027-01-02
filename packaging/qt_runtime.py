@@ -35,7 +35,7 @@ def include(name):
 
 def bundle(files, read, dependency, offline):
     for name in ("main.py", "mesh.py", "Stage.qml", "Panel.qml", "Action.qml", "Glass.qml",
-                 "Meter.qml", "lens.frag", "lens.qsb", "NOTICE.md"):
+                 "Meter.qml", "PanelPage.qml", "lens.frag", "lens.qsb", "NOTICE.md"):
         files["spatial/" + name] = read("spatial/" + name)
     for license_name in ("GPL-3", "LGPL-3"):
         files["licenses/" + license_name + ".txt"] = read("spatial/" + license_name + ".txt")

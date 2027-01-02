@@ -31,7 +31,7 @@ def check(folder, python):
         while app.poll() is None:
             seen = seen or listening()
             time.sleep(.08)
-        assert app.returncode == 0 and seen, (app.returncode, python)
+        assert app.returncode == 0 and seen, (app.returncode, python, seen)
     assert not listening(), "Managed port still open"
     print("Opened and closed:", python or "embedded")
 

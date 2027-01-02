@@ -1454,6 +1454,13 @@ function Workbench({
             mode={device.mode}
             value={value}
             open={open}
+            record={record}
+            inspect={inspect}
+            saveSequence={(ids)=>store({...p,sequence:ids})}
+            deviceConfig={device}
+            applyDevice={applyDevice}
+            sequence={p.sequence}
+            history={recentRound}
             blocked={!!panel || busy || !!found}
             go={go}
             notify={notify}

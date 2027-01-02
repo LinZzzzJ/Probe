@@ -16,6 +16,7 @@ def run():
     parser.add_argument("--verify", action="store_true")
     parser.add_argument("--capture", type=Path)
     parser.add_argument("--example", type=Path)
+    parser.add_argument("--verify-pages", action="store_true")
     args = parser.parse_args()
     if args.pipe and sys.stdin.buffer.raw.readline().strip() != b"start":
         return 2
@@ -59,7 +60,8 @@ def run():
             self.changed.emit()
             if args.verify and "current" in patch:
                 args.verify = False
-                QTimer.singleShot(800, view.rootObject().verifySelection)
+                QTimer.singleShot(800, lambda: view.rootObject().verifySelection())
+                QTimer.singleShot(1850, lambda: view.rootObject().verifyRecord())
 
         @Slot(str)
         def request(self, command):
@@ -98,6 +100,18 @@ def run():
     view.show()
     if args.pipe:
         Thread(target=session.listen, daemon=True).start()
+    if args.verify_pages:
+        for name in ("home", "circuit", "sequence", "report", "settings", "pilot", "bench", "device"):
+            view.rootObject().setProperty("page", name)
+            app.processEvents()
+            panel = view.rootObject().findChild(QObject, "nativePage")
+            app.processEvents()
+            if not panel or not panel.property("ready"):
+                print("QML page did not load:", name, flush=True)
+                return 1
+            print("QML page:", name, flush=True)
+        view.rootObject().setProperty("page", "")
+        QTimer.singleShot(120, app.quit)
     if args.capture:
         def capture():
             image = view.grabWindow()

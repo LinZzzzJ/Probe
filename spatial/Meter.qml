@@ -5,8 +5,10 @@ Glass {
     required property var state
     required property color ink
     required property color sub
-    width: 224
-    height: 258
+    signal showPage(string page)
+    signal recordRequested()
+    width: 272
+    height: 374
     component Label: Text {
         textFormat: Text.PlainText
         font.pixelSize: 13
@@ -14,8 +16,16 @@ Glass {
         elide: Text.ElideRight
     }
     Label {
-        x: 18; y: 18; width: 120
-        text: (meter.state.mode || "") + "读数"
+        x: 18; y: 18; width: 160
+        text: meter.state.title || "测量"
+        color: meter.ink
+        font.weight: Font.DemiBold
+        font.pixelSize: 15
+    }
+    Label {
+        x: 18; y: 43; width: 175
+        text: (meter.state.device || meter.state.mode || "") + " · " + (meter.state.unit || "")
+        font.pixelSize: 12
     }
     Label {
         anchors.right: parent.right; anchors.rightMargin: 18; y: 18
@@ -24,14 +34,14 @@ Glass {
               : text === "通过" ? (meter.dark ? "#67eabc" : "#006846") : meter.sub
     }
     Label {
-        x: 16; y: 42; width: parent.width-32; height: 59
+        x: 16; y: 66; width: parent.width-32; height: 58
         font.weight: Font.DemiBold; font.pixelSize: 44
         fontSizeMode: Text.HorizontalFit; minimumPixelSize: 13
         color: meter.ink
         text: (meter.state.reading || "—") + " " + (meter.state.unit || "")
     }
     Item {
-        x: 18; y: 110; width: parent.width-36; height: 20
+        x: 18; y: 126; width: parent.width-36; height: 20
         visible: meter.state.position != null
         Repeater {
             model: 31
@@ -53,22 +63,51 @@ Glass {
             Behavior on x { enabled: !meter.state.reduce; NumberAnimation { duration: 145 } }
         }
     }
-    Label { x: 18; y: 140; width: parent.width-36; text: meter.state.range || "未设范围" }
+    Label { x: 18; y: 157; width: parent.width-36; text: meter.state.range || "未设范围" }
     Repeater {
         model: [meter.state.point, meter.state.ground]
         Row {
             required property var modelData
             required property int index
-            x: 18; y: 180+index*32; spacing: 9
+            x: 18; y: 191+index*32; spacing: 9
             Rectangle {
                 width: 9; height: 9; y: 5; radius: 5
                 color: index === 0 ? "#ff514c" : meter.ink
             }
             Label { text: index===0 ? "信号" : "参考" }
             Label {
-                width: 132; color: meter.ink; horizontalAlignment: Text.AlignRight
+                width: 160; color: meter.ink; horizontalAlignment: Text.AlignRight
                 text: modelData ? modelData.ref+"  "+modelData.net : "—"
             }
         }
+    }
+    Row {
+        x:18; y:263; width:parent.width-36; height:52
+        spacing:3
+        Repeater {
+            model: ["最小","平均","最大"]
+            Column {
+                required property int index
+                required property string modelData
+                width: (parent.width-6)/3
+                spacing:4
+                Label { width:parent.width; text:modelData; horizontalAlignment:Text.AlignHCenter; font.pixelSize:11 }
+                Label {
+                    width:parent.width; text:meter.state.stats?.[index] ?? "—"
+                    color:meter.ink; font.pixelSize:13; font.weight:Font.Medium
+                    horizontalAlignment:Text.AlignHCenter
+                }
+            }
+        }
+    }
+    Rectangle {x:18;y:322;width:parent.width-36;height:1;color:Qt.alpha(meter.sub,.22)}
+    Action {
+        id:recordButton
+        x:18;y:333;width:parent.width-36;height:38
+        label:meter.state.canRecord?"记录并继续":"设置测量"
+        ink:meter.ink; active:meter.state.canRecord===true
+        enabled:meter.state.blocked!==true
+        motion:!meter.state.reduce
+        onInvoked:meter.state.canRecord ? meter.recordRequested() : meter.showPage("device")
     }
 }

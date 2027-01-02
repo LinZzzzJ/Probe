@@ -38,7 +38,7 @@ sealed class Spatial : IDisposable {
             process.WaitForExit();
             int code = process.ExitCode;
             process.Dispose();
-            receive(code == 0 ? "closed" : "failed");
+            receive(code == 0 ? "closed" : "failed:"+code);
         });
     }
 

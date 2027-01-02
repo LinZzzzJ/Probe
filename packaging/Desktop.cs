@@ -17,7 +17,7 @@ sealed class Workbench : Form
     Process server;
     Spatial spatial;
     ProcessGroup group;
-    bool updating, closing;
+    bool updating, closing, spatialRecordVerified, spatialPanelsVerified;
     string origin;
     string profile;
     string python;
@@ -136,18 +136,22 @@ sealed class Workbench : Form
                 else { status.Text = "无法载入工作台"; status.Show(); }
                 if(smoke) {
                     try {
+                        bool requestedSpace=false;
                         for(int i=0;!closing && e.IsSuccess && i<150;i++){
                             if (verifySpace) {
-                                string script = @"(() => {
-                                    const button=document.querySelector('.spatialToggle');
-                                    if (!button || document.querySelector('#root').inert) return false;
-                                    if (!window.testingSpace) {window.testingSpace=true; button.click();}
-                                    return document.querySelector('.item.selected span')?.textContent === '复位信号';
-                                })()";
-                                if (await core.ExecuteScriptAsync(script) == "true") { result=0; break; }
+                                if(!requestedSpace) {
+                                    string opened = await core.ExecuteScriptAsync(@"(() => {
+                                        const button=document.querySelector('.spatialToggle');
+                                        if(!button)return false;
+                                        button.click();return true;
+                                    })()");
+                                    requestedSpace = opened == "true";
+                                }
+                                if (spatialRecordVerified && spatialPanelsVerified) { result=0; break; }
                             } else if(await core.ExecuteScriptAsync("!!(window.probeDesktop && document.querySelector('#root main, #root button'))")=="true"){result=0;break;}
                             await Task.Delay(100);
                         }
+                        if(verifySpace && result!=0) result=spatialRecordVerified ? (spatialPanelsVerified?6:5) : 4;
                     } catch(Exception) {result=1;}
                     if(!closing)Close();
                 }
@@ -210,10 +214,27 @@ sealed class Workbench : Form
                         BeginInvoke(new Action(() => {
                             if (closing || spatial != source) return;
                             if (reply == "return") { Activate(); reply = "closed"; }
-                            if (reply == "closed" || reply == "failed") CloseSpace();
+                            if (reply == "closed" || reply.StartsWith("failed")) CloseSpace();
+                            else if (reply == "verified:record") {
+                                spatialRecordVerified = true;
+                            }
+                            else if (reply == "verified:panels") {
+                                spatialPanelsVerified = true;
+                            }
+                            else if (reply.StartsWith("native:open:")) {
+                                Activate();
+                                reply = reply.Substring(12);
+                            }
+                            else if (reply.StartsWith("native:theme:")) {
+                                reply = reply.Substring(7);
+                            }
+                            else if (reply.StartsWith("native:component:")) {
+                                reply = reply.Substring(7);
+                            }
                             else if (reply == "pilot" || reply == "bench" || reply == "report" ||
-                                     reply == "sequence" || reply == "explore") Activate();
-                            else if (!reply.StartsWith("step:")) return;
+                                     reply == "sequence" || reply == "explore" || reply == "device" ||
+                                     reply == "preferences" || reply == "details" || reply == "edit" || reply == "wave") Activate();
+                            else if (reply != "record" && !reply.StartsWith("step:")) return;
                             view.CoreWebView2.PostWebMessageAsString(reply);
                         }));
                     } catch (InvalidOperationException) {}

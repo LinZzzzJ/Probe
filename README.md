@@ -6,7 +6,7 @@
 
 ## 2.0.0-rc.1 · 空间工作台（开发分支）
 
-Windows x64 在本分支双击 **Probe.exe**。新版工作台直接使用原有桌面工程库。点击顶栏「空间」打开独立的 Qt Quick 3D 窗口，两个窗口共享当前步骤。浏览器版使用相同的悬浮工作台和原有 WebGL / 2D 板卡。详见[操作与构建说明](docs/spatial.md)。
+Windows x64 在本分支双击 **Probe.exe**。默认工作台仍使用原有桌面工程库。点击顶栏「空间」打开 Qt Quick 3D 窗口；工程概览、序列编辑、报告、电路清单、设置和读数来源使用原生 QML，并与原工程、测量和主题同步。浏览器版继续使用悬浮工作台与原有 WebGL / 2D 板卡。详见[操作与构建说明](docs/spatial.md)。
 
 [浅色工作台](docs/preview/glacier.webp) · [深色工作台](docs/preview/graphite.webp) · [Qt 空间视图](docs/preview/spatial.webp) · [翻面与专注模式动图](docs/preview/motion.gif)
 
