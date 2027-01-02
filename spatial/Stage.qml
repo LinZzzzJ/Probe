@@ -252,7 +252,13 @@ Rectangle {
         }
         page=verifyRoutes[index]
         Qt.callLater(() => {
-            if (nativePage.visible && nativePage.ready) verifyNativePage(index+1)
+            if (nativePage.visible && nativePage.ready) {
+                if(page==="report") {
+                    nativePage.request("native:report:export:csv:all")
+                    nativePage.request("native:report:export:excel:all")
+                }
+                verifyNativePage(index+1)
+            }
             else Qt.callLater(() => verifyNativePage(index))
         })
     }

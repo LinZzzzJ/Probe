@@ -17,7 +17,7 @@ sealed class Workbench : Form
     Process server;
     Spatial spatial;
     ProcessGroup group;
-    bool updating, closing, spatialRecordVerified, spatialPanelsVerified;
+    bool updating, closing, spatialRecordVerified, spatialPanelsVerified, spatialExportsVerified;
     string origin;
     string profile;
     string python;
@@ -117,7 +117,7 @@ sealed class Workbench : Form
             core.Settings.AreHostObjectsAllowed = false;
             core.Settings.IsWebMessageEnabled = true;
             core.WebMessageReceived += Message;
-            await core.AddScriptToExecuteOnDocumentCreatedAsync("if(location.href==='"+origin+"')window.probeSpatial=true;if(location.href==='"+origin+"')window.probeDesktop='"+(LocalSetup.Checkout?"source":"portable")+"';");
+            await core.AddScriptToExecuteOnDocumentCreatedAsync("if(location.href==='"+origin+"')window.probeSpatial=true;if(location.href==='"+origin+"')window.probeSpatialTest="+(verifySpace?"true":"false")+";if(location.href==='"+origin+"')window.probeDesktop='"+(LocalSetup.Checkout?"source":"portable")+"';");
             core.Settings.IsPasswordAutosaveEnabled = false;
             core.Settings.IsGeneralAutofillEnabled = false;
             core.Settings.AreDevToolsEnabled = false;
@@ -147,11 +147,14 @@ sealed class Workbench : Form
                                     })()");
                                     requestedSpace = opened == "true";
                                 }
-                                if (spatialRecordVerified && spatialPanelsVerified) { result=0; break; }
+                                if (spatialRecordVerified && spatialPanelsVerified) {
+                                    spatialExportsVerified = await core.ExecuteScriptAsync("window.probeSpatialExports?.csv===true && window.probeSpatialExports?.excel===true") == "true";
+                                    if(spatialExportsVerified) { result=0; break; }
+                                }
                             } else if(await core.ExecuteScriptAsync("!!(window.probeDesktop && document.querySelector('#root main, #root button'))")=="true"){result=0;break;}
                             await Task.Delay(100);
                         }
-                        if(verifySpace && result!=0) result=spatialRecordVerified ? (spatialPanelsVerified?6:5) : 4;
+                        if(verifySpace && result!=0) result=spatialRecordVerified ? (spatialPanelsVerified?(spatialExportsVerified?7:6):5) : 4;
                     } catch(Exception) {result=1;}
                     if(!closing)Close();
                 }
@@ -234,7 +237,8 @@ sealed class Workbench : Form
                             else if (reply == "pilot" || reply == "bench" || reply == "report" ||
                                      reply == "sequence" || reply == "explore" || reply == "device" ||
                                      reply == "preferences" || reply == "details" || reply == "edit" || reply == "wave") Activate();
-                            else if (reply != "record" && !reply.StartsWith("step:")) return;
+                            else if (reply != "record" && !reply.StartsWith("step:") &&
+                                     !reply.StartsWith("report:export:")) return;
                             view.CoreWebView2.PostWebMessageAsString(reply);
                         }));
                     } catch (InvalidOperationException) {}

@@ -1300,14 +1300,23 @@ function Workbench({
       return
     }
     if (kind === 'csv') {
-      download(
-        csv({ ...p, history: rows }, active),
-        board.name + (active ? '-引导报告.csv' : '-调试报告.csv')
-      )
+      const content=csv({ ...p, history: rows }, active)
+      const test=window as Window & {probeSpatialTest?:boolean;probeSpatialExports?:{csv?:boolean;excel?:boolean}}
+      if(test.probeSpatialTest) {
+        test.probeSpatialExports={...test.probeSpatialExports,csv:content.startsWith('\ufeff')&&content.includes(board.name)}
+        return
+      }
+      download(content,board.name + (active ? '-引导报告.csv' : '-调试报告.csv'))
+      return
+    }
+    const bytes=new Uint8Array(workbook(p, rows, active))
+    const test=window as Window & {probeSpatialTest?:boolean;probeSpatialExports?:{csv?:boolean;excel?:boolean}}
+    if(test.probeSpatialTest) {
+      test.probeSpatialExports={...test.probeSpatialExports,excel:bytes.length>1000&&bytes[0]===0x50&&bytes[1]===0x4b}
       return
     }
     const url = URL.createObjectURL(
-      new Blob([new Uint8Array(workbook(p, rows, active))], {
+      new Blob([bytes], {
         type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       })
     )
