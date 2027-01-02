@@ -8,6 +8,7 @@ Glass {
     property string page: ""
     readonly property bool ready: body.status===Loader.Ready
     signal request(string command)
+    onPageChanged: if(page==="bench" && !state.benchAvailable && !state.benchBusy) request("bench:refresh")
     width: Math.min(parent.width-40,720)
     height: Math.min(parent.height-150,600)
     visible: page.length>0
@@ -40,9 +41,11 @@ Glass {
                 case "report":return report
                 case "sequence":return sequence
                 case "device":return device
+                case "bench":return bench
                 case "circuit":return circuit
                 case "settings":return settings
                 case "home":return home
+                case "pilot":return pilot
                 default:return launch
                 }
             }
@@ -51,11 +54,15 @@ Glass {
     Component {
         id: report
         Column {
+            id:reportPage
             spacing:12
+            property bool allRecords:false
+            property var rows: allRecords?(root.state.allRecords||[]):(root.state.records||[])
+            property var counts: allRecords?(root.state.allSummary||[]):(root.state.summary||[])
             Row {
                 spacing:10
                 Repeater {
-                    model:root.state.summary || []
+                    model:reportPage.counts
                     Rectangle {
                         required property var modelData
                         width:153;height:74;radius:16;color:Qt.alpha(root.ink,.055)
@@ -63,10 +70,14 @@ Glass {
                     }
                 }
             }
-            Text {text:(root.state.records || []).length+" 条最近记录 · 点击步骤可定位";color:root.sub;font.pixelSize:13}
+            Row {spacing:6
+                Action {label:"本轮";ink:root.ink;active:!reportPage.allRecords;onInvoked:reportPage.allRecords=false}
+                Action {label:"全部记录";ink:root.ink;active:reportPage.allRecords;onInvoked:reportPage.allRecords=true}
+                Text {text:reportPage.rows.length+" 条记录 · 点击步骤可定位";color:root.sub;font.pixelSize:12;anchors.verticalCenter:parent.verticalCenter}
+            }
             ListView {
                 width:parent.width;height:parent.height-110;clip:true;spacing:5
-                model:root.state.records || []
+                model:reportPage.rows
                 delegate:Rectangle {
                     required property var modelData
                     width:ListView.view.width;height:54;radius:13
@@ -87,8 +98,9 @@ Glass {
             }
             Row {
                 spacing:8
-                Action {label:"完整报告与导出";ink:root.ink;active:true;onInvoked:root.request("native:open:report")}
-                Action {label:"打印 / PDF";ink:root.ink;onInvoked:root.request("native:open:report")}
+                Action {label:"导出 CSV";ink:root.ink;active:true;onInvoked:root.request("native:report:export:csv:"+(reportPage.allRecords?"all":"round"))}
+                Action {label:"Excel";ink:root.ink;onInvoked:root.request("native:report:export:excel:"+(reportPage.allRecords?"all":"round"))}
+                Action {label:"打印 / PDF";ink:root.ink;onInvoked:root.request("native:report:export:print:"+(reportPage.allRecords?"all":"round"))}
             }
         }
     }
@@ -137,6 +149,34 @@ Glass {
                 Action {label:"AI 规划";ink:root.ink;onInvoked:root.request("native:open:pilot")}
                 Action {label:"启动";ink:root.ink;onInvoked:root.request("native:open:sequence")}
             }
+        }
+    }
+    Component {
+        id:bench
+        Column {
+            spacing:12
+            Text {text:root.state.benchBusy?"正在读取本机 openEXP 能力…":root.state.benchAvailable?"本机 openEXP 可用 · 型号能力读取完成":"本机 openEXP 未就绪";color:root.ink;font.pixelSize:16;font.weight:Font.DemiBold}
+            Text {width:parent.width;wrapMode:Text.WordWrap;text:root.state.benchMessage||"型号能力查询不会连接仪器或改变设备状态。";color:root.sub;font.pixelSize:12}
+            Row {spacing:8
+                Action {label:root.state.benchBusy?"读取中…":"刷新能力";ink:root.ink;enabled:!root.state.benchBusy;onInvoked:root.request("bench:refresh")}
+                Action {label:"打开完整仪器管理";ink:root.ink;active:true;onInvoked:root.request("native:open:bench")}
+            }
+            ListView {
+                width:parent.width;height:parent.height-110;clip:true;spacing:5
+                model:root.state.benchModels||[]
+                delegate:Rectangle {
+                    required property var modelData
+                    width:ListView.view.width;height:58;radius:14;color:Qt.alpha(root.ink,.055)
+                    Row {anchors.fill:parent;anchors.margins:12;spacing:10
+                        Column {width:parent.width-100
+                            Text {text:modelData.label||modelData.id;textFormat:Text.PlainText;color:root.ink;font.pixelSize:14;font.weight:Font.Medium}
+                            Text {text:modelData.kind+" · "+modelData.channels+" 通道";color:root.sub;font.pixelSize:11}
+                        }
+                        Text {width:92;text:(modelData.quantities||[]).join(" · ");color:root.sub;font.pixelSize:11;wrapMode:Text.WordWrap;anchors.verticalCenter:parent.verticalCenter}
+                    }
+                }
+            }
+            Text {text:"实机连接、方案执行、输出控制和读数写入仍需要在完整仪器流程中逐项确认。";width:parent.width;wrapMode:Text.WordWrap;color:root.sub;font.pixelSize:12}
         }
     }
     Component {
@@ -207,7 +247,12 @@ Glass {
     Component {
         id: settings
         Column {
+            id:settingsForm
             spacing:12
+            property string provider:root.state.aiProvider||"openai"
+            property string base:root.state.aiBase||""
+            property string model:root.state.aiModel||""
+            property string secret:""
             Text {text:"外观";color:root.sub;font.pixelSize:13}
             Row {
                 spacing:8
@@ -221,9 +266,82 @@ Glass {
                 }
             }
             Text {text:"运行环境、仪器地址和 AI 密钥仍由原设置流程管理。";color:root.sub;font.pixelSize:13;wrapMode:Text.WordWrap;width:parent.width}
+            Text {text:"AI 模型";color:root.ink;font.pixelSize:17;font.weight:Font.DemiBold}
+            Row {
+                spacing:8
+                Action {label:"OpenAI 兼容";ink:root.ink;active:settingsForm.provider==="openai";onInvoked:settingsForm.provider="openai"}
+                Action {label:"Anthropic";ink:root.ink;active:settingsForm.provider==="anthropic";onInvoked:settingsForm.provider="anthropic"}
+            }
+            Text {text:"服务地址";color:root.sub;font.pixelSize:12}
+            Rectangle {
+                width:parent.width;height:42;radius:12;color:Qt.alpha(root.ink,.055)
+                TextInput {anchors.fill:parent;anchors.margins:11;text:settingsForm.base;color:root.ink;selectByMouse:true;verticalAlignment:TextInput.AlignVCenter;onTextEdited:settingsForm.base=text}
+            }
+            Text {text:"模型名称";color:root.sub;font.pixelSize:12}
+            Rectangle {
+                width:parent.width;height:42;radius:12;color:Qt.alpha(root.ink,.055)
+                TextInput {anchors.fill:parent;anchors.margins:11;text:settingsForm.model;color:root.ink;selectByMouse:true;verticalAlignment:TextInput.AlignVCenter;onTextEdited:settingsForm.model=text}
+            }
+            Text {text:"API 密钥 · 留空时保留当前窗口内存中的密钥";color:root.sub;font.pixelSize:12}
+            Rectangle {
+                width:parent.width;height:42;radius:12;color:Qt.alpha(root.ink,.055)
+                TextInput {anchors.fill:parent;anchors.margins:11;text:settingsForm.secret;color:root.ink;echoMode:TextInput.Password;selectByMouse:true;verticalAlignment:TextInput.AlignVCenter;onTextEdited:settingsForm.secret=text}
+            }
             Action {label:"仪器设置";ink:root.ink;onInvoked:root.request("native:open:device")}
-            Action {label:"AI 模型设置";ink:root.ink;onInvoked:root.request("native:open:settings")}
+            Row {
+                spacing:8
+                Action {label:root.state.aiBusy?"测试中…":"测试连接";ink:root.ink;enabled:!root.state.aiBusy;onInvoked:root.request("native:ai:test")}
+                Action {
+                    label:"保存 AI 配置";ink:root.ink;active:true
+                    onInvoked:root.request("native:ai:config:"+JSON.stringify({provider:settingsForm.provider,baseUrl:settingsForm.base,model:settingsForm.model,apiKey:settingsForm.secret}))
+                }
+            }
+            Text {width:parent.width;wrapMode:Text.WordWrap;text:root.state.aiError||"";visible:text.length>0;color:"#ff716e";font.pixelSize:12}
+            Text {width:parent.width;wrapMode:Text.WordWrap;text:root.state.aiAnswer||"";visible:text.length>0;color:root.ink;font.pixelSize:12}
             Action {label:"完整偏好设置";ink:root.ink;onInvoked:root.request("native:open:preferences")}
+        }
+    }
+    Component {
+        id: pilot
+        Column {
+            spacing:12
+            Text {text:"AI 调试向导";color:root.ink;font.pixelSize:17;font.weight:Font.DemiBold}
+            Text {text:"当前测点 · "+(root.state.point?.ref||"—")+" → "+(root.state.ground?.ref||"—");color:root.sub;font.pixelSize:13}
+            Text {text:root.state.reading?"当前读数 · "+root.state.reading+" "+root.state.unit+" · "+(root.state.verdict||"待确认"):"尚无当前读数";color:root.sub;font.pixelSize:13}
+            Rectangle {
+                width:parent.width;height:108;radius:14;color:Qt.alpha(root.ink,.055)
+                TextEdit {
+                    id:question
+                    anchors.fill:parent;anchors.margins:12
+                    textFormat:TextEdit.PlainText
+                    wrapMode:TextEdit.Wrap
+                    color:root.ink
+                    font.pixelSize:14
+                    selectByMouse:true
+                    Accessible.name:"AI 调试问题"
+                    property string placeholder:"描述现象或输入要排查的问题"
+                    Text {
+                        anchors.fill:parent
+                        text:question.placeholder
+                        color:root.sub
+                        visible:question.text.length===0
+                        font:question.font
+                        wrapMode:Text.WordWrap
+                    }
+                }
+            }
+            Row {
+                spacing:8
+                Action {label:root.state.aiBusy?"分析中…":"分析当前测量";ink:root.ink;active:true;enabled:!root.state.aiBusy&&question.text.trim().length>0;onInvoked:root.request("native:ai:ask:"+JSON.stringify(question.text))}
+                Action {label:"模型设置";ink:root.ink;onInvoked:root.page="settings"}
+            }
+            Text {width:parent.width;wrapMode:Text.WordWrap;text:root.state.aiError||"";visible:text.length>0;color:"#ff716e";font.pixelSize:12}
+            Rectangle {
+                width:parent.width;height:Math.min(220,reply.implicitHeight+24);radius:14
+                visible:(root.state.aiAnswer||"").length>0;color:Qt.alpha(root.ink,.055)
+                Text {id:reply;anchors.fill:parent;anchors.margins:12;text:root.state.aiAnswer||"";textFormat:Text.PlainText;color:root.ink;wrapMode:Text.WordWrap;font.pixelSize:13}
+            }
+            Text {width:parent.width;wrapMode:Text.WordWrap;text:"模型建议仅作参考，不会操作仪器；读数判定仍由本地测试条件决定。";color:root.sub;font.pixelSize:12}
         }
     }
     Component {

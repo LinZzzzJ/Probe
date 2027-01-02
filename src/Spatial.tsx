@@ -3,7 +3,17 @@ import { Box } from 'lucide-react'
 import { artwork } from './artwork'
 import { isDark, subscribe, setAppearance, type Appearance } from './appearance'
 import { stepTitle } from './labels'
-import { judge, sources, type Board, type Mode, type Step, type RecordEntry, type DeviceConfig } from './model'
+import {
+  judge,
+  sources,
+  type Board,
+  type Mode,
+  type Step,
+  type RecordEntry,
+  type DeviceConfig,
+  type ApiConfig,
+  type DeviceStatus,
+} from './model'
 import { numberLabel, position, readingScale, scaledLimits, stats } from './instrument'
 import { latestByStep } from './workflow'
 import { componentLocation } from './model'
@@ -46,11 +56,19 @@ type Props = {
   ) => void
   record: () => void
   inspect: (p: ReturnType<typeof componentLocation>) => void
-  saveSequence:(ids:string[])=>void
-  deviceConfig:DeviceConfig
-  applyDevice:(config:DeviceConfig)=>void
-  sequence?:string[]
+  saveSequence: (ids: string[]) => void
+  deviceConfig: DeviceConfig
+  applyDevice: (config: DeviceConfig) => void
+  aiConfig: ApiConfig
+  nativeAi: { busy: boolean; answer: string; error: string }
+  askAi: (question: string, test?: boolean) => void
+  applyAiConfig: (config: Partial<ApiConfig>) => void
+  exportReport: (kind: 'csv' | 'excel' | 'print', scope: 'round' | 'all') => void
+  nativeBench: { busy: boolean; available: boolean; message: string; models: DeviceStatus['models'] }
+  refreshBench: () => void
+  sequence?: string[]
   history: RecordEntry[]
+  allHistory: RecordEntry[]
   go: (index: number) => void
   notify: (s: string) => void
 }
@@ -69,8 +87,16 @@ export function Spatial({
   saveSequence,
   deviceConfig,
   applyDevice,
+  aiConfig,
+  nativeAi,
+  askAi,
+  applyAiConfig,
+  exportReport,
+  nativeBench,
+  refreshBench,
   sequence,
   history,
+  allHistory,
   notify,
 }: Props) {
   const [active, set] = useState(false)
@@ -92,11 +118,46 @@ export function Spatial({
         const cp = board.components.find((c) => c.ref === data.slice(10))
         if (cp) inspect(componentLocation(cp))
       } else if (!blocked && data.startsWith('sequence:set:')) {
-        try { saveSequence(JSON.parse(data.slice(13))) } catch { notify('序列格式无效。') }
-      } else if (!blocked && data.startsWith('device:mode:') && ['demo','manual','openexp'].includes(data.slice(12))) {
-        applyDevice({...deviceConfig,mode:data.slice(12) as DeviceConfig['mode']})
+        try {
+          saveSequence(JSON.parse(data.slice(13)))
+        } catch {
+          notify('序列格式无效。')
+        }
+      } else if (
+        !blocked &&
+        data.startsWith('device:mode:') &&
+        ['demo', 'manual', 'openexp'].includes(data.slice(12))
+      ) {
+        applyDevice({ ...deviceConfig, mode: data.slice(12) as DeviceConfig['mode'] })
       } else if (!blocked && data.startsWith('device:apply:')) {
-        try { applyDevice({...deviceConfig,mode:'openexp',resource:data.slice(13).trim()}) } catch { notify('仪器设置未能应用。') }
+        try {
+          applyDevice({ ...deviceConfig, mode: 'openexp', resource: data.slice(13).trim() })
+        } catch {
+          notify('仪器设置未能应用。')
+        }
+      } else if (!blocked && data.startsWith('ai:ask:')) {
+        try {
+          askAi(JSON.parse(data.slice(7)))
+        } catch {
+          notify('提问内容格式无效。')
+        }
+      } else if (!blocked && data === 'ai:test') {
+        askAi('', true)
+      } else if (!blocked && data === 'bench:refresh') {
+        refreshBench()
+      } else if (!blocked && data.startsWith('report:export:')) {
+        const [, , kind, scope] = data.split(':')
+        if (
+          (kind === 'csv' || kind === 'excel' || kind === 'print') &&
+          (scope === 'round' || scope === 'all')
+        )
+          exportReport(kind, scope)
+      } else if (!blocked && data.startsWith('ai:config:')) {
+        try {
+          applyAiConfig(JSON.parse(data.slice(10)))
+        } catch {
+          notify('模型设置格式无效。')
+        }
       } else if (data.startsWith('theme:') && ['light', 'dark', 'auto'].includes(data.slice(6))) {
         setAppearance(data.slice(6) as Appearance)
       } else if (
@@ -133,7 +194,20 @@ export function Spatial({
     }
     link.addEventListener('message', message)
     return () => link.removeEventListener('message', message)
-  }, [active, go, open, record, inspect, board, blocked, notify])
+  }, [
+    active,
+    go,
+    open,
+    record,
+    inspect,
+    board,
+    blocked,
+    notify,
+    askAi,
+    applyAiConfig,
+    refreshBench,
+    exportReport,
+  ])
   useEffect(() => {
     if (!link || !active) return
     if (!board.width || !board.height) {
@@ -162,15 +236,23 @@ export function Spatial({
     link.postMessage(
       'space:data:' +
         JSON.stringify({
-          steps: steps.map((s,index)=>({id:s.id,index,title:stepTitle(s),point:s.point.ref,net:s.point.net,range:scaledLimits(s,false),verdict:history.findLast(r=>r.step.id===s.id)?.verdict||''})),
-          sequence: sequence?.length?sequence:steps.map(s=>s.id),
+          steps: steps.map((s, index) => ({
+            id: s.id,
+            index,
+            title: stepTitle(s),
+            point: s.point.ref,
+            net: s.point.net,
+            range: scaledLimits(s, false),
+            verdict: history.findLast((r) => r.step.id === s.id)?.verdict || '',
+          })),
+          sequence: sequence?.length ? sequence : steps.map((s) => s.id),
           reduce: matchMedia('(prefers-reduced-motion: reduce)').matches,
           solid: matchMedia(
             '(prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active)'
           ).matches,
         })
     )
-  }, [active, board, steps,sequence,history,deviceConfig])
+  }, [active, board, steps, sequence, history, deviceConfig])
   useEffect(() => {
     if (!link || !active) return
     const manual = mode === 'manual'
@@ -205,10 +287,26 @@ export function Spatial({
           fault: step?.troubleshoot ?? '',
           total: steps.length,
           historyCount: history.length,
-          instrumentMode:deviceConfig.mode,
-          instrumentModel:deviceConfig.model,
-          instrumentResource:deviceConfig.resource,
-          instrumentChannel:deviceConfig.channel,
+          instrumentMode: deviceConfig.mode,
+          instrumentModel: deviceConfig.model,
+          instrumentResource: deviceConfig.resource,
+          instrumentChannel: deviceConfig.channel,
+          aiProvider: aiConfig.provider,
+          aiBase: aiConfig.baseUrl,
+          aiModel: aiConfig.model,
+          aiBusy: nativeAi.busy,
+          aiAnswer: nativeAi.answer,
+          aiError: nativeAi.error,
+          benchBusy: nativeBench.busy,
+          benchAvailable: nativeBench.available,
+          benchMessage: nativeBench.message,
+          benchModels: nativeBench.models.map((m) => ({
+            id: m.id,
+            label: m.label,
+            kind: m.kind,
+            channels: m.channels,
+            quantities: m.quantities,
+          })),
           name: board.name,
           format: board.format,
           components: board.components.map((c) => ({
@@ -230,16 +328,49 @@ export function Spatial({
               when: new Date(r.when).toLocaleString(),
               index: steps.findIndex((s) => s.id === r.step.id),
             })),
+          allRecords: [...allHistory]
+            .reverse()
+            .slice(0, 100)
+            .map((r) => ({
+              title: stepTitle(r.step),
+              point: r.step.point.ref,
+              value: numberLabel(r.value, 1),
+              unit: r.step.quantity === 'resistance' ? 'Ω' : r.step.quantity === 'frequency' ? 'Hz' : 'V',
+              verdict: r.verdict,
+              mode: sources[r.mode],
+              when: new Date(r.when).toLocaleString(),
+              index: steps.findIndex((s) => s.id === r.step.id),
+            })),
           summary: ['通过', '异常', '待确认', '未测'].map((name) => ({
             name,
             count: steps.filter((s) => (latestByStep(history).get(s.id)?.verdict || '未测') === name).length,
+          })),
+          allSummary: ['通过', '异常', '待确认', '未测'].map((name) => ({
+            name,
+            count: steps.filter((s) => (latestByStep(allHistory).get(s.id)?.verdict || '未测') === name)
+              .length,
           })),
           theme: dark ? 'dark' : 'light',
           allowed: true,
           valid: !!step?.ground,
         })
     )
-  }, [active, board, current, step, value, mode, dark, blocked, history,deviceConfig])
+  }, [
+    active,
+    board,
+    current,
+    step,
+    value,
+    mode,
+    dark,
+    blocked,
+    history,
+    allHistory,
+    deviceConfig,
+    aiConfig,
+    nativeAi,
+    nativeBench,
+  ])
   if (!link || !board.width || !board.height) return null
   return (
     <button

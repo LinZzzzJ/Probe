@@ -17,6 +17,7 @@ def run():
     parser.add_argument("--capture", type=Path)
     parser.add_argument("--example", type=Path)
     parser.add_argument("--verify-pages", action="store_true")
+    parser.add_argument("--page", default="")
     args = parser.parse_args()
     if args.pipe and sys.stdin.buffer.raw.readline().strip() != b"start":
         return 2
@@ -94,6 +95,8 @@ def run():
     view.setSource(QUrl.fromLocalFile(str(HERE / "Stage.qml")))
     if not view.rootObject():
         return 1
+    if args.page:
+        view.rootObject().setProperty("page", args.page)
     view.setMinimumWidth(740)
     view.setMinimumHeight(500)
     view.resize(1280, 800)

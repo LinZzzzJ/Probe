@@ -29,6 +29,7 @@ import type { Group } from 'three'
 import {
   demoSession,
   api,
+  csv,
   judge,
   measures,
   limits,
@@ -49,7 +50,7 @@ import {
   samePoint,
 } from './model'
 import { groupTitle, stepTitle, stepNote } from './labels'
-import { deviation, nextCheck, previousFault } from './diagnostics'
+import { deviation, nextCheck, previousFault, measurementContext } from './diagnostics'
 import { Instrument } from './MeterPanel'
 import { scaledLimits } from './instrument'
 import { QuickFind } from './QuickFind'
@@ -68,7 +69,8 @@ import {
   AiDialog,
   Report,
 } from './Dialogs'
-import { save, project, recent, centered, type Project, type Alignment } from './storage'
+import { save, project, recent, centered, download, type Project, type Alignment } from './storage'
+import { workbook } from './workbook'
 import { loadMechanical } from './mechanical'
 import { dispose } from './renderer'
 import './style.css'
@@ -366,6 +368,13 @@ function Workbench({
       quantities: [],
     })
   const [config, configure] = useState(settings),
+    [nativeAi, setNativeAi] = useState({ busy: false, answer: '', error: '' }),
+    [nativeBench, setNativeBench] = useState({
+      busy: false,
+      available: false,
+      message: '',
+      models: [] as DeviceStatus['models'],
+    }),
     [shell, model] = useState(initialShell),
     [focus, expand] = useState(false),
     [left, toggleLeft] = useState(false),
@@ -1251,6 +1260,67 @@ function Workbench({
       </>
     ),
   }
+  async function askNativeAi(question: string, test = false) {
+    const a = assigned('pilot', config)
+    setNativeAi({ busy: true, answer: '', error: '' })
+    try {
+      const reply = await api<{ answer: string }>('ai', {
+        ...a,
+        action: test ? 'test' : 'ask',
+        question: test ? undefined : question,
+        context: test ? undefined : measurementContext(s, value, device),
+      })
+      setNativeAi({ busy: false, answer: reply.answer, error: '' })
+    } catch (e) {
+      setNativeAi({ busy: false, answer: '', error: (e as Error).message })
+    }
+  }
+  async function refreshNativeBench() {
+    setNativeBench((v) => ({ ...v, busy: true, message: '' }))
+    try {
+      const status = await api<DeviceStatus>('status')
+      setNativeBench({
+        busy: false,
+        available: status.available,
+        message: status.message,
+        models: status.models,
+      })
+    } catch (e) {
+      setNativeBench({ busy: false, available: false, message: (e as Error).message, models: [] })
+    }
+  }
+  function exportNativeReport(kind: 'csv' | 'excel' | 'print', scope: 'round' | 'all') {
+    const active = scope === 'round' && p.mission ? p.mission : undefined
+    const rows = active
+      ? p.history.slice(active.start, active.end).filter((r) => r.mode === active.mode)
+      : p.history
+    if (kind === 'print') {
+      open('report')
+      window.setTimeout(() => window.print(), 220)
+      return
+    }
+    if (kind === 'csv') {
+      download(
+        csv({ ...p, history: rows }, active),
+        board.name + (active ? '-引导报告.csv' : '-调试报告.csv')
+      )
+      return
+    }
+    const url = URL.createObjectURL(
+      new Blob([new Uint8Array(workbook(p, rows, active))], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      })
+    )
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = board.name + '-调试报告.xlsx'
+    anchor.click()
+    setTimeout(() => URL.revokeObjectURL(url), 20000)
+  }
+  function applyNativeAiConfig(next: Partial<ApiConfig>) {
+    applyConfig({ ...config, ...next, apiKey: next.apiKey?.trim() || config.apiKey })
+    setNativeAi({ busy: false, answer: '', error: '' })
+  }
   function applyConfig(a: ApiConfig) {
     follow.stop()
     remember(a)
@@ -1456,11 +1526,19 @@ function Workbench({
             open={open}
             record={record}
             inspect={inspect}
-            saveSequence={(ids)=>store({...p,sequence:ids})}
+            saveSequence={(ids) => store({ ...p, sequence: ids })}
             deviceConfig={device}
             applyDevice={applyDevice}
+            aiConfig={assigned('pilot', config)}
+            nativeAi={nativeAi}
+            askAi={askNativeAi}
+            applyAiConfig={applyNativeAiConfig}
+            exportReport={exportNativeReport}
+            nativeBench={nativeBench}
+            refreshBench={refreshNativeBench}
             sequence={p.sequence}
             history={recentRound}
+            allHistory={p.history}
             blocked={!!panel || busy || !!found}
             go={go}
             notify={notify}

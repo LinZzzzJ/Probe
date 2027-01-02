@@ -209,6 +209,9 @@ Rectangle {
             if(command.startsWith("native:open:")) {
                 root.page=""
                 session.request(command.slice(12))
+            } else if(command.startsWith("native:report:export:")) {
+                if(command.includes(":print:")) root.page=""
+                session.request(command.slice(7))
             } else if(command.startsWith("native:")) {
                 session.request(command.slice(7))
             }

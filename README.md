@@ -6,9 +6,13 @@
 
 ## 2.0.0-rc.1 · 空间工作台（开发分支）
 
-Windows x64 在本分支双击 **Probe.exe**。默认工作台仍使用原有桌面工程库。点击顶栏「空间」打开 Qt Quick 3D 窗口；工程概览、序列编辑、报告、电路清单、设置和读数来源使用原生 QML，并与原工程、测量和主题同步。浏览器版继续使用悬浮工作台与原有 WebGL / 2D 板卡。详见[操作与构建说明](docs/spatial.md)。
+Windows x64 在本分支双击 **Probe.exe**。默认工作台仍使用原有桌面工程库。点击顶栏「空间」打开 Qt Quick 3D 窗口；工程概览、序列编辑、报告、电路清单、设置、AI 提问及仪器来源使用原生 QML，并与原工程、测量和主题同步。AI 请求沿用现有服务，仪器执行保留原安全确认。浏览器版继续使用悬浮工作台与原有 WebGL / 2D 板卡。详见[操作与构建说明](docs/spatial.md)。
 
 [浅色工作台](docs/preview/glacier.webp) · [深色工作台](docs/preview/graphite.webp) · [Qt 空间视图](docs/preview/spatial.webp) · [翻面与专注模式动图](docs/preview/motion.gif)
+
+[QML 报告](docs/preview/qml-report.webp) · [QML 序列](docs/preview/qml-sequence.webp) · [QML AI](docs/preview/qml-pilot.webp) · [QML 仪器](docs/preview/qml-bench.webp) · [QML 设置](docs/preview/qml-settings.webp)
+
+[QML 报告](docs/preview/qml-report.webp) · [QML 序列](docs/preview/qml-sequence.webp) · [QML AI](docs/preview/qml-pilot.webp) · [QML 仪器](docs/preview/qml-bench.webp) · [QML 设置](docs/preview/qml-settings.webp)
 
 ![Probe 深色工作台，STM32F407 模拟工程](docs/preview/graphite.webp)
 
